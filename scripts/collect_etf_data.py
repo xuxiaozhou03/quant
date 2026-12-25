@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Collect all eligible ETF research data with persistent task state."""
 from __future__ import annotations
-import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, sys, time, urllib.error, urllib.parse, urllib.request, subprocess, threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,9 @@ KLINE_GAP_SECONDS = 1.5
 VALUATION_GAP_SECONDS = 1.5
 RETRY_DELAYS = [3600, 21600, 86400]
 LAST_REQUEST_AT = 0.0
+REQUEST_LOCK = threading.Lock()
+MAX_WORKERS = 3
+CHECKPOINT_EVERY = 5
 FORCE = os.getenv("FORCE", "false").strip().lower() in ("1", "true", "yes", "on")
 
 def now_iso() -> str:
@@ -27,13 +31,16 @@ def request_json(path: str, params: dict[str, str]) -> dict[str, Any]:
     url = f"{BASE}{path}?{urllib.parse.urlencode(params)}"
     last_error = None
     for attempt in range(5):
-        wait = REQUEST_GAP_SECONDS - (time.monotonic() - LAST_REQUEST_AT)
-        if wait > 0: time.sleep(wait)
+        # Serialize request starts to respect the upstream API rate limit while
+        # allowing in-flight responses to overlap across worker threads.
+        with REQUEST_LOCK:
+            wait = REQUEST_GAP_SECONDS - (time.monotonic() - LAST_REQUEST_AT)
+            if wait > 0: time.sleep(wait)
+            LAST_REQUEST_AT = time.monotonic()
         req = urllib.request.Request(url, headers=HEADERS)
         try:
             with urllib.request.urlopen(req, timeout=60) as response:
                 status, body = response.status, response.read()
-            LAST_REQUEST_AT = time.monotonic()
             if status != 200: raise RuntimeError(f"Unexpected HTTP {status} for {path}")
             payload = json.loads(body)
             if not isinstance(payload, dict) or str(payload.get("code")) != "200":
@@ -42,12 +49,10 @@ def request_json(path: str, params: dict[str, str]) -> dict[str, Any]:
                 raise RuntimeError(f"Missing data envelope for {path}")
             return payload
         except urllib.error.HTTPError as exc:
-            LAST_REQUEST_AT = time.monotonic()
             if exc.code not in (408, 425, 429, 500, 502, 503, 504):
                 raise RuntimeError(f"HTTP {exc.code} for {path}: {exc.read(500)!r}") from exc
             last_error = exc
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            LAST_REQUEST_AT = time.monotonic()
             last_error = exc
         if attempt < 4:
             delay = min(30, 2 ** attempt * 2)
@@ -277,14 +282,46 @@ def collect_valuation(index_code: str, force: bool):
     return state, {"series_status":outcomes,"last_success_date":max(dates) if dates else None,
         "series_points":points}
 
+def checkpoint_push(reason: str) -> None:
+    """Persist completed task files during the run so cancellation loses little work."""
+    try:
+        subprocess.run(["git","add","data/"],check=True,stdout=subprocess.DEVNULL)
+        staged=subprocess.run(["git","diff","--cached","--quiet"])
+        if staged.returncode == 0:
+            return
+        subprocess.run(["git","config","user.name","github-actions[bot]"],check=True)
+        subprocess.run(["git","config","user.email","41898282+github-actions[bot]@users.noreply.github.com"],check=True)
+        subprocess.run(["git","commit","-m",f"data: checkpoint ETF collection ({reason})"],check=True,
+                       stdout=subprocess.DEVNULL)
+        # Concurrency is serialized by the workflow. Rebase defensively in case
+        # the default branch moved between checkout and this checkpoint.
+        pushed=subprocess.run(["git","push"],capture_output=True,text=True)
+        if pushed.returncode:
+            subprocess.run(["git","pull","--rebase","origin",os.getenv("GITHUB_REF_NAME","main")],check=True)
+            subprocess.run(["git","push"],check=True)
+        print(f"Checkpoint pushed: {reason}",flush=True)
+    except Exception as exc:
+        # A checkpoint failure must not discard local results or stop other tasks.
+        print(f"WARNING checkpoint push failed ({reason}): {exc}",file=sys.stderr,flush=True)
+
+
 def run():
     OUT.mkdir(exist_ok=True)
     DATA.mkdir(exist_ok=True)
     status=read_status()
     report={"started_at":now_iso(),"force":FORCE,"checks":{},"overall_status":"failed"}
-    if FORCE:
+    active_run=status.get("active_run",{})
+    resume_force=bool(FORCE and active_run.get("mode")=="force" and not active_run.get("completed"))
+    if FORCE and not resume_force:
+        status["active_run"]={"mode":"force","run_id":os.getenv("GITHUB_RUN_ID") or now_iso(),
+                              "started_at":now_iso(),"completed":False}
+        # A fresh force run must redo previous successes, but never deletes old files.
         for key, old in list(status.get("tasks",{}).items()):
             status["tasks"][key]={**old,"status":"pending","attempts":0,"next_retry_at":None,"last_error":None}
+        write_status(status)
+    elif not FORCE:
+        status["active_run"]={"mode":"incremental","run_id":os.getenv("GITHUB_RUN_ID") or now_iso(),
+                              "started_at":now_iso(),"completed":False}
         write_status(status)
     try:
         update_task(status,"etfs","running")
@@ -304,31 +341,56 @@ def run():
                 status["tasks"][key]["status"]="obsolete"
         write_status(status)
         counts={"success":0,"partial":0,"empty":0,"failed":0,"skipped":0}
-        for key, kind, code in tasks:
+        completed_since_checkpoint=0
+        pending=[]
+        for key,kind,code in tasks:
             old=status["tasks"].get(key,{})
+            if FORCE and resume_force and old.get("status")=="success":
+                counts["skipped"]+=1
+                continue
             if not FORCE and old.get("status") in ("failed","empty","partial") and not retry_due(old):
                 counts["skipped"]+=1
                 continue
-            update_task(status,key,"running")
+            pending.append((key,kind,code))
+        def execute(task):
+            key,kind,code=task
             try:
                 if kind=="kline":
-                    details=collect_klines(code,FORCE)
-                    update_task(status,key,"success",last_success_date=details["end"],**details)
-                    counts["success"]+=1
-                else:
-                    state,details=collect_valuation(code,FORCE)
-                    update_task(status,key,state,**details)
-                    counts[state]+=1
+                    details=collect_klines(code,FORCE and not resume_force)
+                    return key,kind,"success",details,None
+                state,details=collect_valuation(code,FORCE and not resume_force)
+                return key,kind,state,details,None
             except Exception as exc:
-                update_task(status,key,"failed",last_error=str(exc))
-                counts["failed"]+=1
-                print(f"Task {key} failed: {exc}",file=sys.stderr,flush=True)
-            time.sleep(KLINE_GAP_SECONDS if kind=="kline" else VALUATION_GAP_SECONDS)
+                return key,kind,"failed",{},str(exc)
+        # Mark tasks running in the coordinator before dispatching worker threads.
+        for key,_,_ in pending:
+            update_task(status,key,"running")
+        print(f"Dispatching {len(pending)} tasks with max_workers={MAX_WORKERS}; resumed={resume_force}",flush=True)
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+            futures=[pool.submit(execute,t) for t in pending]
+            for future in as_completed(futures):
+                key,kind,state,details,error=future.result()
+                if error:
+                    update_task(status,key,"failed",last_error=error)
+                    counts["failed"]+=1
+                    print(f"Task {key} failed: {error}",file=sys.stderr,flush=True)
+                else:
+                    if kind=="kline":
+                        update_task(status,key,"success",last_success_date=details["end"],**details)
+                    else:
+                        update_task(status,key,state,**details)
+                    counts[state]+=1
+                completed_since_checkpoint+=1
+                print(f"Progress: {completed_since_checkpoint}/{len(pending)} newly completed in this run; counts={counts}",flush=True)
+                if completed_since_checkpoint % CHECKPOINT_EVERY == 0:
+                    checkpoint_push(f"{completed_since_checkpoint}-tasks")
         report["task_counts"]=counts
         report["overall_status"]="passed" if counts["failed"]==0 and counts["partial"]==0 else "partial"
+        status["active_run"]["completed"]=True
+        status["active_run"]["finished_at"]=now_iso()
+        write_status(status)
+        checkpoint_push("final")
         print(f"Collection complete: {counts}",flush=True)
-        # Return failure for CI visibility, but the workflow's always() commit step
-        # still persists every successful file and the updated task status.
         return 1 if counts["failed"]>0 or counts["partial"]>0 else 0
     except Exception as exc:
         report["error"]=str(exc)
@@ -338,5 +400,7 @@ def run():
         report["finished_at"]=now_iso()
         save_json(OUT/"validation-report.json",report)
         write_status(status)
+        # On fatal errors, still push the ETF list/status and any completed files.
+        checkpoint_push("finally")
 
 if __name__=="__main__": raise SystemExit(run())
