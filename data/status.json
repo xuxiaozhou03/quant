@@ -1,0 +1,1 @@
+{"version":1,"tasks":{"etfs":{"status":"failed","last_attempt_at":"2026-12-25T15:20:13.434925+00:00","last_error":"ETF pagination incomplete: 1767/1766","attempts":1,"next_retry_at":"2026-12-25T16:20:13.434948+00:00"}},"updated_at":"2026-12-25T15:20:13.436508+00:00"}
