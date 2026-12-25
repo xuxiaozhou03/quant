@@ -57,7 +57,7 @@ def save_json(path: Path, value: Any) -> None:
 def collect_etfs():
     endpoint="/fundex-quote/allPage/findListByEtf"
     base={"classA":"","classB":"","orderBy":"l.scale","order":"desc","searchValue":"","isSelected":"","pageSize":str(ETF_PAGE_SIZE),"position":""}
-    items, seen, total = [], set(), None
+    raw_items, seen, total = [], set(), None
     for page in range(1, MAX_ETF_PAGES+1):
         d=request_json(endpoint,{**base,"pageNo":str(page)})["data"]
         batch=d.get("data") if isinstance(d,dict) else None
@@ -69,16 +69,47 @@ def collect_etfs():
             code=str(row.get("securityCode") or "").strip().upper()
             if not code or code in seen: continue
             seen.add(code)
-            items.append({"code":code,"name":row.get("securityName"),
+            raw_items.append({"code":code,"name":row.get("securityName"),
                 "scale":number(row.get("scale")),"index_name":row.get("trackingIndex"),"index_code":row.get("trackIndex"),
                 "premium_rate_pct":number(row.get("premiumRate"))})
-        print(f"ETF page {page}: {len(batch)} rows; unique {len(items)}/{total}",flush=True)
-        if len(items)>=total: break
-        if not batch: raise RuntimeError(f"ETF pagination stopped early at {len(items)}/{total}")
+        print(f"ETF page {page}: {len(batch)} rows; unique {len(seen)}/{total}",flush=True)
+        if len(seen)>=total: break
+        if not batch: raise RuntimeError(f"ETF pagination stopped early at {len(seen)}/{total}")
         time.sleep(.2)
     else: raise RuntimeError("ETF pagination exceeded safety limit")
-    if len(items)!=total: raise RuntimeError(f"ETF pagination incomplete: {len(items)}/{total}")
-    return items,{"pages":page,"total":total,"collected":len(items)}
+    if len(seen)!=total: raise RuntimeError(f"ETF pagination incomplete: {len(seen)}/{total}")
+
+    # Keep only ETFs with an index code; exclude bond-linked indexes.
+    eligible = []
+    no_index_code = bond_index = 0
+    for item in raw_items:
+        index_code=str(item.get("index_code") or "").strip()
+        index_name=str(item.get("index_name") or "")
+        if not index_code:
+            no_index_code += 1
+            continue
+        if "债" in index_name:
+            bond_index += 1
+            continue
+        item["index_code"]=index_code
+        eligible.append(item)
+
+    # Keep the largest-scale ETF for each tracked index.
+    by_index = {}
+    for item in eligible:
+        key=item["index_code"]
+        current=by_index.get(key)
+        scale=item["scale"] if item["scale"] is not None else float("-inf")
+        current_scale=(current["scale"] if current and current["scale"] is not None else float("-inf"))
+        if current is None or scale>current_scale:
+            by_index[key]=item
+    items=sorted(by_index.values(),key=lambda x:(x["scale"] is not None, x["scale"] or 0),reverse=True)
+    stats={"pages":page,"total":total,"source_collected":len(raw_items),
+           "removed_no_index_code":no_index_code,"removed_bond_index":bond_index,
+           "removed_same_index":len(eligible)-len(items),"collected":len(items)}
+    print(f"ETF shrink: {len(raw_items)} source -> {len(items)} kept; "
+          f"no index {no_index_code}, bond index {bond_index}, duplicate index {len(eligible)-len(items)}",flush=True)
+    return items,stats
 
 def parse_kline_page(code: str, begin: str):
     d=request_json("/fundex-quote/line/kline",{"securityCode":code,"count":f"-{KLINE_PAGE_SIZE}","begin":begin,"period":"day","adjust":"1","ts":str(int(time.time()*1000))})["data"]
