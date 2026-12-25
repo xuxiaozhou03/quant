@@ -52,7 +52,7 @@ def iso_date(v: Any) -> str:
 
 def save_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)+"\n", encoding="utf-8")
+    path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)+"\n", encoding="utf-8")
 
 def collect_etfs():
     endpoint="/fundex-quote/allPage/findListByEtf"
@@ -69,12 +69,8 @@ def collect_etfs():
             code=str(row.get("securityCode") or "").strip().upper()
             if not code or code in seen: continue
             seen.add(code)
-            items.append({"code":code,"name":row.get("securityName"),"full_name":row.get("securityFullName"),
-                "scale":number(row.get("scale")),"index_name":row.get("trackingIndex"),"index_code":row.get("trackIndex"),
-                "price":number(row.get("price")),"amount":number(row.get("amount")),
-                "premium_rate_pct":number(row.get("premiumRate")),"change_pct":number(row.get("changePercent")),
-                "trade_date":datetime.fromtimestamp(row["tradeDate"]/1000,timezone.utc).date().isoformat() if isinstance(row.get("tradeDate"),(int,float)) else None,
-                "valuation_level":row.get("trackValuationLevelName"),"valuation_percentile":number(row.get("valuePercent"))})
+            items.append({"code":code,"name":row.get("securityName"),
+                "scale":number(row.get("scale")),"index_name":row.get("trackingIndex"),"index_code":row.get("trackIndex")})
         print(f"ETF page {page}: {len(batch)} rows; unique {len(items)}/{total}",flush=True)
         if len(items)>=total: break
         if not batch: raise RuntimeError(f"ETF pagination stopped early at {len(items)}/{total}")
@@ -127,7 +123,9 @@ def collect_valuation(index_code: str):
         if not isinstance(raw,list) or not raw: raise RuntimeError(f"{kind} valuation has no history")
         series=[{"date":iso_date(x.get("tradeDate")),"value":number(x.get("valuationValue")),
                  "historical_percentile":number(x.get("historicalPercentile"))} for x in raw]
-        series.sort(key=lambda x:x["date"]); result[kind]=series
+        series.sort(key=lambda x:x["date"])
+        result[kind]={"fields":["date","value","historical_percentile"],
+                      "data":[[x["date"],x["value"],x["historical_percentile"]] for x in series]}
         print(f"Valuation {kind}: {len(series)} points",flush=True)
     return result
 
@@ -141,11 +139,15 @@ def main():
         klines,kstats=collect_klines(SECURITY_CODE)
         valuations=collect_valuation(INDEX_CODE)
         # Write only after every dataset has been fetched and validated: no partial final data.
-        save_json(DATA/"etf"/"list.json",{"updated_at":datetime.now(timezone.utc).isoformat(),"count":len(etfs),"items":etfs})
-        save_json(DATA/"klines"/f"{SECURITY_CODE}.json",{"updated_at":datetime.now(timezone.utc).isoformat(),"code":SECURITY_CODE,"adjustment":"前复权","klines":klines})
-        save_json(DATA/"index"/f"{INDEX_CODE}.json",{"updated_at":datetime.now(timezone.utc).isoformat(),"index_code":INDEX_CODE,"valuation":valuations})
+        etf_fields=["code","name","scale","index_name","index_code"]
+        save_json(DATA/"etf"/"list.json",{"fields":etf_fields,
+            "data":[[x.get(k) for k in etf_fields] for x in etfs]})
+        kline_fields=["date","open","high","low","close","volume","amount","change","change_pct"]
+        save_json(DATA/"klines"/f"{SECURITY_CODE}.json",{"code":SECURITY_CODE,"adjustment":"前复权",
+            "fields":kline_fields,"data":[[x.get(k) for k in kline_fields] for x in klines]})
+        save_json(DATA/"index"/f"{INDEX_CODE}.json",{"index_code":INDEX_CODE,"valuation":valuations})
         report["checks"]={"etf_list":{"status":"passed",**stats},"kline":{"status":"passed",**kstats},
-                          "valuation":{"status":"passed",**{k:len(v) for k,v in valuations.items()}}}
+                          "valuation":{"status":"passed",**{k:len(v["data"]) for k,v in valuations.items()}}}
         report["overall_status"]="passed"
         print("PASS normalized final datasets written to data/",flush=True)
         return 0
