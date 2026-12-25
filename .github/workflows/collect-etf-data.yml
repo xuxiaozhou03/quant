@@ -36,8 +36,8 @@ jobs:
           python-version: "3.12"
       - name: Collect and validate normalized datasets
         env:
-          SECURITY_CODE: \${{ inputs.security_code || '510300.SH' }}
-          INDEX_CODE: \${{ inputs.index_code || '000300.SH' }}
+          SECURITY_CODE: ${{ inputs.security_code || '510300.SH' }}
+          INDEX_CODE: ${{ inputs.index_code || '000300.SH' }}
         run: python scripts/collect_etf_data.py
       - name: Commit normalized datasets
         if: success()
@@ -55,6 +55,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: etf-data-report-\${{ github.run_id }}
+          name: etf-data-report-${{ github.run_id }}
           path: output/validation-report.json
           if-no-files-found: warn
