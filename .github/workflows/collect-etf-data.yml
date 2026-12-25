@@ -1,0 +1,48 @@
+name: Collect ETF data
+
+on:
+  workflow_dispatch:
+    inputs:
+      security_code:
+        description: "ETF code with exchange suffix"
+        required: false
+        default: "510300.SH"
+      index_code:
+        description: "Tracking index code with exchange suffix"
+        required: false
+        default: "000300.SH"
+  push:
+    paths:
+      - ".github/workflows/collect-etf-data.yml"
+      - "scripts/collect_etf_data.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etf-data-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Collect and validate API responses
+        env:
+          SECURITY_CODE: ${{ inputs.security_code || '510300.SH' }}
+          INDEX_CODE: ${{ inputs.index_code || '000300.SH' }}
+        run: python scripts/collect_etf_data.py
+      - name: Upload raw responses and validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: etf-api-validation-${{ github.run_id }}
+          path: output/
+          if-no-files-found: warn
