@@ -70,7 +70,7 @@ def collect_etfs():
             if not code or code in seen: continue
             seen.add(code)
             items.append({"code":code,"name":row.get("securityName"),"full_name":row.get("securityFullName"),
-                "scale":number(row.get("scale")),"tracking_index":row.get("trackingIndex"),"index_code":row.get("trackIndex"),
+                "scale":number(row.get("scale")),"index_name":row.get("trackingIndex"),"index_code":row.get("trackIndex"),
                 "price":number(row.get("price")),"amount":number(row.get("amount")),
                 "premium_rate_pct":number(row.get("premiumRate")),"change_pct":number(row.get("changePercent")),
                 "trade_date":datetime.fromtimestamp(row["tradeDate"]/1000,timezone.utc).date().isoformat() if isinstance(row.get("tradeDate"),(int,float)) else None,
@@ -95,7 +95,7 @@ def parse_kline_page(code: str, begin: str):
         if len(vals)!=len(cols): raise RuntimeError(f"K-line column mismatch {len(vals)} != {len(cols)}")
         r=dict(zip(cols,vals))
         if not r.get("tradeDate"): continue
-        out.append({"date":iso_date(r.get("tradeDate")),"weekday":r.get("week"),"open":number(r.get("open")),
+        out.append({"date":iso_date(r.get("tradeDate")),"open":number(r.get("open")),
             "high":number(r.get("high")),"low":number(r.get("low")),"close":number(r.get("close")),
             "volume":number(r.get("volume")),"amount":number(r.get("amount")),"change":number(r.get("change")),
             "change_pct":number(r.get("changePercent"))})
@@ -142,7 +142,7 @@ def main():
         valuations=collect_valuation(INDEX_CODE)
         # Write only after every dataset has been fetched and validated: no partial final data.
         save_json(DATA/"etf"/"list.json",{"updated_at":datetime.now(timezone.utc).isoformat(),"count":len(etfs),"items":etfs})
-        save_json(DATA/"etf"/f"{SECURITY_CODE}.json",{"updated_at":datetime.now(timezone.utc).isoformat(),"etf":selected,"adjustment":"前复权","klines":klines})
+        save_json(DATA/"klines"/f"{SECURITY_CODE}.json",{"updated_at":datetime.now(timezone.utc).isoformat(),"code":SECURITY_CODE,"adjustment":"前复权","klines":klines})
         save_json(DATA/"index"/f"{INDEX_CODE}.json",{"updated_at":datetime.now(timezone.utc).isoformat(),"index_code":INDEX_CODE,"valuation":valuations})
         report["checks"]={"etf_list":{"status":"passed",**stats},"kline":{"status":"passed",**kstats},
                           "valuation":{"status":"passed",**{k:len(v) for k,v in valuations.items()}}}
