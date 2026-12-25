@@ -1,98 +1,74 @@
-# 开源量化项目收集
+# A股 ETF 量化研究项目清单
 
-> 收集开源量化交易、投研、回测、数据和 AI 金融项目，作为本仓库的项目索引。
+> 本仓库的研究范围限定为 **A股场内 ETF**，用途是行情数据整理、策略研究、历史回测、组合构建和绩效评估。
 >
-> 说明：项目功能根据其公开定位归纳；具体市场支持、交易接口、许可证、维护状态及数据费用，请以各项目仓库文档为准。开源框架不代表行情数据或实盘交易权限免费。
+> **不做实盘交易**：不收录券商下单、自动交易、交易所执行、做市、套利机器人等实盘执行工具。项目本身是否具备实盘能力不重要；只保留其可用于离线研究的部分。
+>
+> ETF 策略回测要特别关注复权/分红处理、基金成立与上市日期、停牌和流动性、成交额、涨跌停、申赎机制差异、手续费与滑点，以及幸存者偏差。数据接口的可用性和授权以各项目说明为准。
 
-## 1. 综合量化交易平台
+## 1. 优先关注：A股行情与基金数据
 
-| 项目 | 地址 | 核心功能 |
-|---|---|---|
-| VeighNa (vn.py) | https://github.com/vnpy/vnpy | Python量化交易框架；策略开发、CTA回测、行情/交易接口及风险管理，面向国内期货及多类市场生态 |
-| QUANTAXIS | https://github.com/yutiansut/QUANTAXIS | 量化投研与交易框架；金融数据管理、策略回测、交易执行及分析 |
-| WonderTrader | https://github.com/wondertrader/wondertrader | C++量化交易框架；行情接入、策略引擎、回测和实盘交易 |
-| Hikyuu | https://github.com/fasiondog/hikyuu | 量化投资研究库；技术指标、交易系统、资金管理和策略回测 |
-| RQAlpha | https://github.com/ricequant/rqalpha | Python事件驱动回测引擎；策略研究、历史回测及风险分析 |
+| 项目 | 地址 | 核心功能 | 在本项目中的用途 |
+|---|---|---|---|
+| AKShare | https://github.com/akfamily/akshare | 开源金融数据接口，覆盖A股、ETF、指数、基金及宏观数据 | 优先作为免费数据采集入口；核验 ETF 日线、历史行情、基本信息等接口是否可用 |
+| Tushare | https://github.com/waditu/tushare | 中国股票、基金、指数、期货及财务数据接口；部分数据需积分/权限 | 作为补充数据源；重点核验 ETF 历史行情、基金资料和指数数据的权限与覆盖 |
+| baostock | https://github.com/baostock/baostock | 免费证券历史数据接口，支持股票、指数等数据查询 | 补充历史行情研究；使用前确认 ETF 标的覆盖范围，不假定所有 ETF 数据均可取 |
 
-## 2. AI量化与机器学习
+## 2. 优先关注：回测与策略研究
 
-| 项目 | 地址 | 核心功能 |
-|---|---|---|
-| Microsoft Qlib | https://github.com/microsoft/qlib | AI量化投研平台；数据处理、因子研究、机器学习建模、策略回测和组合分析 |
-| FinRL | https://github.com/AI4Finance-Foundation/FinRL | 金融强化学习框架；交易环境、强化学习算法及策略训练评估 |
-| RD-Agent | https://github.com/microsoft/RD-Agent | AI驱动的研发自动化；辅助因子挖掘、研究假设生成、实验和迭代 |
-| TensorTrade | https://github.com/tensortrade-org/tensortrade | 强化学习交易框架；交易环境、智能代理和奖励函数 |
-| FinGPT | https://github.com/AI4Finance-Foundation/FinGPT | 开源金融大模型项目；金融文本理解、情绪分析和金融 NLP 研究 |
+| 项目 | 地址 | 核心功能 | 在本项目中的用途 |
+|---|---|---|---|
+| VectorBT | https://github.com/polakowo/vectorbt | 基于 pandas/NumPy 的向量化研究与回测，适合批量信号和参数测试 | ETF轮动、均线/动量/趋势策略、参数敏感性分析 |
+| Backtrader | https://github.com/mementum/backtrader | Python事件驱动回测框架，支持多标的、多周期和自定义佣金模型 | 需要逐 bar 模拟、调仓规则和交易成本建模时使用 |
+| bt | https://github.com/pmorissette/bt | 资产配置与组合回测框架，支持权重配置和定期再平衡 | ETF组合配置、定期再平衡、基准比较 |
+| Qlib | https://github.com/microsoft/qlib | 量化研究平台，覆盖数据处理、因子研究、机器学习建模和回测 | 进阶因子研究与机器学习实验；需自行准备并适配 ETF 数据，不能默认开箱即用 |
+| PyBroker | https://github.com/edtechre/pybroker | Python策略回测框架，支持策略实验和机器学习集成 | 作为备选回测工具，评估其数据接口和交易成本模型是否满足 ETF 需求 |
 
-## 3. 回测与策略研究
+## 3. 数据处理、指标与绩效分析
 
-| 项目 | 地址 | 核心功能 |
-|---|---|---|
-| Backtrader | https://github.com/mementum/backtrader | Python事件驱动回测；多周期数据、技术指标、策略开发和组合回测 |
-| VectorBT | https://github.com/polakowo/vectorbt | 向量化量化分析与回测；批量策略测试、参数扫描和组合分析 |
-| Zipline Reloaded | https://github.com/stefan-jansen/zipline-reloaded | Python事件驱动回测；历史数据处理、股票策略回测和绩效分析 |
-| LEAN | https://github.com/QuantConnect/Lean | 多资产算法交易引擎；研究、回测和实盘交易基础设施 |
-| bt | https://github.com/pmorissette/bt | 资产配置与组合回测；组合构建、再平衡和绩效分析 |
-| PyBroker | https://github.com/edtechre/pybroker | Python策略回测；机器学习集成、事件驱动策略和策略评估 |
-| QF-Lib | https://github.com/quarkfin/qf-lib | 量化金融研究工具；回测、风险分析和投资组合管理 |
+| 项目 | 地址 | 核心功能 | 在本项目中的用途 |
+|---|---|---|---|
+| pandas | https://github.com/pandas-dev/pandas | 时间序列与表格数据处理 | ETF行情清洗、对齐、缺失值处理和收益率计算 |
+| Polars | https://github.com/pola-rs/polars | 高性能 DataFrame 与数据转换 | 大批量 ETF 历史行情清洗、聚合和特征计算 |
+| TA-Lib Python | https://github.com/TA-Lib/ta-lib-python | 常见技术指标计算 | 均线、动量、波动率及技术指标研究 |
+| quantstats | https://github.com/ranaroussi/quantstats | 策略收益分析和可视化报告 | 年化收益、波动率、最大回撤、夏普比率及滚动表现分析 |
+| empyrical-reloaded | https://github.com/stefan-jansen/empyrical-reloaded | 金融策略绩效与风险指标计算 | 以可复用函数计算收益和风险统计量 |
 
-## 4. 数字资产量化交易
+## 4. 建议的研究流程
 
-| 项目 | 地址 | 核心功能 |
-|---|---|---|
-| Freqtrade | https://github.com/freqtrade/freqtrade | 加密资产交易机器人；策略回测、参数优化、机器学习扩展和实盘执行 |
-| Hummingbot | https://github.com/hummingbot/hummingbot | 加密资产做市与套利框架；连接中心化/去中心化交易场所 |
-| Jesse | https://github.com/jesse-ai/jesse | 加密资产量化框架；策略开发、回测、优化和实盘交易 |
-| NautilusTrader | https://github.com/nautechsystems/nautilus_trader | Rust/Python事件驱动交易系统；多资产、多交易场所回测与实盘执行 |
-| CCXT | https://github.com/ccxt/ccxt | 统一加密货币交易所 API；行情、市场信息、账户和订单接口 |
+1. **建立 ETF 池**：定义范围（宽基、行业、主题、债券、商品等），记录代码、名称、跟踪指数、上市日期和基金类型。
+2. **采集并校验数据**：至少保留交易日期、开高低收、成交量、成交额；条件允许时补充复权因子、分红、净值和跟踪误差。
+3. **清洗数据**：统一代码和日期格式，检查重复行、缺失交易日、异常价格、停牌及上市/退市区间；不同数据源交叉核验。
+4. **构建信号**：例如动量、均线趋势、波动率、成交额过滤和多 ETF 相对强弱。
+5. **历史回测**：明确调仓频率、信号计算时点和成交价格假设；加入佣金、最低佣金、滑点及必要的冲击成本。
+6. **评估稳健性**：与沪深300、中证全指或合适 ETF 基准比较；做样本外测试、滚动测试和参数敏感性分析。
+7. **输出研究报告**：记录策略版本、数据来源、参数、收益曲线、回撤、换手率和交易成本。
 
-## 5. 行情数据与基础设施
+## 5. ETF 回测特别检查项
 
-| 项目 | 地址 | 核心功能 |
-|---|---|---|
-| Tushare | https://github.com/waditu/tushare | 中国金融数据接口；股票、指数、基金、期货及财务数据（部分数据需权限/积分） |
-| AKShare | https://github.com/akfamily/akshare | 开源金融数据接口；A股、港股、美股、期货、基金、宏观及另类数据 |
-| TA-Lib Python | https://github.com/TA-Lib/ta-lib-python | 技术分析指标接口；均线、MACD、RSI、布林带等指标计算 |
-| Polars | https://github.com/pola-rs/polars | 高性能 DataFrame；行情数据清洗、转换、聚合和特征工程 |
+- **价格口径**：明确使用未复权价格还是复权收益序列；分红、拆分等事件不能被误判为策略收益。
+- **可交易时间**：不能使用 ETF 上市前的数据；样本池应避免只保留当前仍存续的 ETF 所造成的幸存者偏差。
+- **成交假设**：信号生成与成交时间分离，避免用当日收盘价生成信号又假设按同一收盘价成交。
+- **流动性**：设置成交额/成交量门槛，考虑买卖价差、滑点和大额调仓冲击。
+- **交易成本**：按实际适用规则设置佣金、最低佣金等；不同 ETF 品种的费用规则应核实，不要统一假设。
+- **组合约束**：明确单只 ETF 权重上限、持仓数量、现金处理、调仓阈值和风险控制规则。
+- **基准与验证**：使用合适的宽基或策略基准，保留样本外区间，防止过拟合。
 
-## 6. 自动化交易与其他工具
+## 6. 暂不纳入的项目类型
 
-| 项目 | 地址 | 核心功能 |
-|---|---|---|
-| EasyTrader | https://github.com/shidenggui/easytrader | 国内证券客户端自动化交易接口；账户操作和订单执行，需核实券商及客户端兼容性 |
-| ABu | https://github.com/bbfamily/abu | 量化交易研究工具；市场数据、策略回测、选股和机器学习相关功能 |
+以下类别与当前目标不符，故从主清单移除：数字货币交易机器人、做市/套利执行框架、券商客户端自动下单工具、期货实盘交易平台，以及以实盘部署为核心的交易基础设施。它们不属于当前 A股 ETF 离线研究范围。
 
-## 7. 按用途选型
+## 7. 后续项目评估字段
 
-| 目标 | 可优先研究的项目 | 关注点 |
-|---|---|---|
-| AI量化投研 | Qlib、RD-Agent、FinRL | 因子研究、机器学习、强化学习 |
-| 国内股票/期货交易 | VeighNa、WonderTrader、Hikyuu | 行情与券商/期货公司接口、策略执行 |
-| 策略快速回测 | Backtrader、VectorBT、LEAN | 回测模型、手续费、滑点和数据质量 |
-| 加密资产自动交易 | Freqtrade、Jesse、CCXT | 交易所适配、订单管理和风控 |
-| 做市与套利 | Hummingbot | 流动性、库存管理、交易成本 |
-| 金融数据采集 | AKShare、Tushare | 数据覆盖、授权、稳定性和更新频率 |
-| 组合配置 | bt、Qlib | 资产配置、再平衡和风险评估 |
+新增项目时建议记录：
 
-## 8. 后续维护字段
-
-建议后续逐项补充以下信息，避免只按 Star 数量判断项目价值：
-
-- GitHub Stars / Forks
-- 最近提交时间、Release 时间及 Issue 活跃度
-- License（开源许可证）
-- 主要语言、运行环境和依赖
-- 支持市场与交易所/券商接口
-- 数据源、数据授权及费用
-- 回测能力、实盘能力和风控机制
-- 文档质量、示例策略和部署难度
-- 是否适合生产环境，以及已知限制
-
-## 9. 延伸资源
-
-- Awesome Systematic Trading: https://github.com/MarkRaffan/awesome-systematic-trading
-- Awesome AI for Finance: https://github.com/AI4Finance-Foundation/Awesome-AI4Finance
+- GitHub 地址、License、Stars/Forks
+- 最近提交时间、最近 Release、Issue 活跃度
+- 是否支持 ETF 或能否方便地导入自定义 ETF 数据
+- 数据源覆盖、历史长度、复权/分红处理方式及数据授权
+- 回测撮合时点、手续费/滑点模型、组合再平衡能力
+- 文档质量、示例完整度、安装难度和已知限制
 
 ---
 
-*本清单为持续收集文档。项目收录不构成投资建议，也不代表对项目安全性、收益能力或生产可用性的背书。*
+*本清单用于学习和研究，不构成投资建议。项目收录不代表数据准确性、策略有效性或收益能力背书。*
