@@ -70,7 +70,8 @@ def collect_etfs():
             if not code or code in seen: continue
             seen.add(code)
             items.append({"code":code,"name":row.get("securityName"),
-                "scale":number(row.get("scale")),"index_name":row.get("trackingIndex"),"index_code":row.get("trackIndex")})
+                "scale":number(row.get("scale")),"index_name":row.get("trackingIndex"),"index_code":row.get("trackIndex"),
+                "premium_rate_pct":number(row.get("premiumRate"))})
         print(f"ETF page {page}: {len(batch)} rows; unique {len(items)}/{total}",flush=True)
         if len(items)>=total: break
         if not batch: raise RuntimeError(f"ETF pagination stopped early at {len(items)}/{total}")
@@ -139,7 +140,7 @@ def main():
         klines,kstats=collect_klines(SECURITY_CODE)
         valuations=collect_valuation(INDEX_CODE)
         # Write only after every dataset has been fetched and validated: no partial final data.
-        etf_fields=["code","name","scale","index_name","index_code"]
+        etf_fields=["code","name","scale","index_name","index_code","premium_rate_pct"]
         save_json(DATA/"etf"/"list.json",{"fields":etf_fields,
             "data":[[x.get(k) for k in etf_fields] for x in etfs]})
         kline_fields=["date","open","high","low","close","volume","amount","change","change_pct"]
