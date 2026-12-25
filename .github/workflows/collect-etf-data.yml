@@ -11,10 +11,6 @@ on:
         description: "Tracking index code with exchange suffix"
         required: false
         default: "000300.SH"
-  push:
-    paths:
-      - ".github/workflows/collect-etf-data.yml"
-      - "scripts/collect_etf_data.py"
 
 permissions:
   contents: write
