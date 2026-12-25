@@ -21,6 +21,8 @@ LAST_REQUEST_AT = 0.0
 REQUEST_LOCK = threading.Lock()
 MAX_WORKERS = 3
 CHECKPOINT_EVERY = 5
+CHECKPOINT_INTERVAL_SECONDS = 120
+MAX_TASK_SECONDS = 1800
 FORCE = os.getenv("FORCE", "false").strip().lower() in ("1", "true", "yes", "on")
 
 def now_iso() -> str:
@@ -199,12 +201,17 @@ def read_existing_klines(code: str) -> dict[str, dict[str, Any]]:
     return rows
 
 def collect_klines(code: str, force: bool):
+    task_started=time.monotonic()
     existing=read_existing_klines(code)
     rows_by_date={} if force else dict(existing)
     anchor=date.today()
     if force or not existing:
         for page in range(1,MAX_KLINE_PAGES+1):
-            batch=parse_kline_page(code,anchor.strftime("%Y%m%d"))
+            if time.monotonic()-task_started > MAX_TASK_SECONDS:
+                raise TimeoutError(f"K-line task exceeded {MAX_TASK_SECONDS}s: {code}")
+            if time.monotonic()-task_started > MAX_TASK_SECONDS:
+            raise TimeoutError(f"K-line task exceeded {MAX_TASK_SECONDS}s: {code}")
+        batch=parse_kline_page(code,anchor.strftime("%Y%m%d"))
             if not batch: break
             for row in batch: rows_by_date[row["date"]]=row
             oldest=min(date.fromisoformat(x["date"]) for x in batch)
@@ -355,6 +362,8 @@ def run():
             pending.append((key,kind,code))
         def execute(task):
             key,kind,code=task
+            task_started=time.monotonic()
+            print(f"Task started: {key}",flush=True)
             try:
                 if kind=="kline":
                     details=collect_klines(code,FORCE)
@@ -363,10 +372,13 @@ def run():
                 return key,kind,state,details,None
             except Exception as exc:
                 return key,kind,"failed",{},str(exc)
+            finally:
+                print(f"Task finished: {key} elapsed={time.monotonic()-task_started:.1f}s",flush=True)
         # Mark tasks running in the coordinator before dispatching worker threads.
         for key,_,_ in pending:
             update_task(status,key,"running")
-        print(f"Dispatching {len(pending)} tasks with max_workers={MAX_WORKERS}; resumed={resume_force}",flush=True)
+        print(f"Dispatching {len(pending)} tasks with max_workers={MAX_WORKERS}; resumed={resume_force}; checkpoint_every={CHECKPOINT_EVERY} tasks or {CHECKPOINT_INTERVAL_SECONDS}s",flush=True)
+        last_checkpoint=time.monotonic()
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             futures=[pool.submit(execute,t) for t in pending]
             for future in as_completed(futures):
@@ -383,8 +395,11 @@ def run():
                     counts[state]+=1
                 completed_since_checkpoint+=1
                 print(f"Progress: {completed_since_checkpoint}/{len(pending)} newly completed in this run; counts={counts}",flush=True)
-                if completed_since_checkpoint % CHECKPOINT_EVERY == 0:
+                now_mono=time.monotonic()
+                if (completed_since_checkpoint % CHECKPOINT_EVERY == 0 or
+                        now_mono-last_checkpoint >= CHECKPOINT_INTERVAL_SECONDS):
                     checkpoint_push(f"{completed_since_checkpoint}-tasks")
+                    last_checkpoint=time.monotonic()
         report["task_counts"]=counts
         report["overall_status"]="passed" if counts["failed"]==0 and counts["partial"]==0 else "partial"
         status["active_run"]["completed"]=True
