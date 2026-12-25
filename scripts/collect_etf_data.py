@@ -222,14 +222,21 @@ def collect_klines(code: str, force: bool):
         "data":[[x.get(k) for k in fields] for x in rows]})
     return {"count":len(rows),"start":rows[0]["date"],"end":rows[-1]["date"],"fetched_window":len(batch)}
 
+def valuation_path(index_code: str, kind: str) -> Path:
+    return DATA/"valuation"/index_code/f"{kind}.json"
+
 def read_existing_valuation(index_code: str) -> dict[str, Any]:
-    obj=load_json(DATA/"index"/f"{index_code}.json",{})
-    return obj.get("valuation",{}) if isinstance(obj,dict) and isinstance(obj.get("valuation"),dict) else {}
+    result={}
+    for kind in ("PE","PB","PS"):
+        obj=load_json(valuation_path(index_code,kind),{})
+        if isinstance(obj,dict) and isinstance(obj.get("data"),list):
+            result[kind]=obj
+    return result
 
 def collect_valuation(index_code: str, force: bool):
     existing=read_existing_valuation(index_code)
-    result={} if force else dict(existing)
     outcomes={}
+    points={}
     for kind in ("PE","PB","PS"):
         try:
             d=request_json("/fundex-quote/index/valuation",{"securityCode":index_code,"valuationType":kind,
@@ -237,28 +244,38 @@ def collect_valuation(index_code: str, force: bool):
             raw=d.get("items")
             if not isinstance(raw,list) or not raw:
                 outcomes[kind]="empty"
+                points[kind]=len(existing.get(kind,{}).get("data",[]))
             else:
                 series=[{"date":iso_date(x.get("tradeDate")),"value":number(x.get("valuationValue")),
                     "historical_percentile":number(x.get("historicalPercentile"))} for x in raw if x.get("tradeDate")]
-                merged={} if force else {x[0]:x for x in (result.get(kind,{}).get("data",[]))}
-                for x in series: merged[x["date"]]=[x["date"],x["value"],x["historical_percentile"]]
+                merged={} if force else {x[0]:x for x in existing.get(kind,{}).get("data",[]) if isinstance(x,list) and x}
+                for x in series:
+                    merged[x["date"]]=[x["date"],x["value"],x["historical_percentile"]]
                 rows=[merged[k] for k in sorted(merged)]
-                result[kind]={"fields":["date","value","historical_percentile"],"data":rows}
-                outcomes[kind]="success" if rows else "empty"
+                if rows:
+                    # Persist each successful series immediately; a later PE/PB/PS failure
+                    # must not prevent already-collected data from reaching the repository.
+                    save_json(valuation_path(index_code,kind),{"index_code":index_code,"valuation_type":kind,
+                        "fields":["date","value","historical_percentile"],"data":rows})
+                    outcomes[kind]="success"
+                else:
+                    outcomes[kind]="empty"
+                points[kind]=len(rows)
             time.sleep(VALUATION_GAP_SECONDS)
         except Exception as exc:
             outcomes[kind]="failed"
+            points[kind]=len(existing.get(kind,{}).get("data",[]))
             print(f"Valuation {index_code} {kind} failed: {exc}",file=sys.stderr,flush=True)
-    if result:
-        save_json(DATA/"index"/f"{index_code}.json",{"index_code":index_code,"valuation":result})
     good=sum(v=="success" for v in outcomes.values())
     if good==3: state="success"
     elif good>0: state="partial"
     elif all(v=="empty" for v in outcomes.values()): state="empty"
     else: state="failed"
-    dates=[row[0] for v in result.values() for row in v.get("data",[]) if row and row[0]]
+    dates=[row[0] for kind in ("PE","PB","PS")
+        for row in load_json(valuation_path(index_code,kind),{}).get("data",[])
+        if isinstance(row,list) and row and row[0]]
     return state, {"series_status":outcomes,"last_success_date":max(dates) if dates else None,
-        "series_points":{k:len(v.get("data",[])) for k,v in result.items()}}
+        "series_points":points}
 
 def run():
     OUT.mkdir(exist_ok=True)
@@ -310,7 +327,9 @@ def run():
         report["task_counts"]=counts
         report["overall_status"]="passed" if counts["failed"]==0 and counts["partial"]==0 else "partial"
         print(f"Collection complete: {counts}",flush=True)
-        return 0
+        # Return failure for CI visibility, but the workflow's always() commit step
+        # still persists every successful file and the updated task status.
+        return 1 if counts["failed"]>0 or counts["partial"]>0 else 0
     except Exception as exc:
         report["error"]=str(exc)
         print(f"FATAL collection: {exc}",file=sys.stderr,flush=True)
