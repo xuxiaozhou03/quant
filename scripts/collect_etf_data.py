@@ -209,9 +209,7 @@ def collect_klines(code: str, force: bool):
         for page in range(1,MAX_KLINE_PAGES+1):
             if time.monotonic()-task_started > MAX_TASK_SECONDS:
                 raise TimeoutError(f"K-line task exceeded {MAX_TASK_SECONDS}s: {code}")
-            if time.monotonic()-task_started > MAX_TASK_SECONDS:
-            raise TimeoutError(f"K-line task exceeded {MAX_TASK_SECONDS}s: {code}")
-        batch=parse_kline_page(code,anchor.strftime("%Y%m%d"))
+            batch=parse_kline_page(code,anchor.strftime("%Y%m%d"))
             if not batch: break
             for row in batch: rows_by_date[row["date"]]=row
             oldest=min(date.fromisoformat(x["date"]) for x in batch)
@@ -224,6 +222,8 @@ def collect_klines(code: str, force: bool):
         else: raise RuntimeError(f"K-line pagination exceeded safety limit: {code}")
     else:
         # The source endpoint returns the latest window ending at the supplied date.
+        if time.monotonic()-task_started > MAX_TASK_SECONDS:
+            raise TimeoutError(f"K-line task exceeded {MAX_TASK_SECONDS}s: {code}")
         batch=parse_kline_page(code,anchor.strftime("%Y%m%d"))
         for row in batch: rows_by_date[row["date"]]=row
         print(f"{code} incremental K-line window: {len(batch)} rows merged",flush=True)
@@ -233,6 +233,7 @@ def collect_klines(code: str, force: bool):
     save_json(DATA/"klines"/f"{code}.json",{"code":code,"adjustment":"前复权","fields":fields,
         "data":[[x.get(k) for k in fields] for x in rows]})
     return {"count":len(rows),"start":rows[0]["date"],"end":rows[-1]["date"],"fetched_window":len(batch)}
+
 
 def valuation_path(index_code: str, kind: str) -> Path:
     return DATA/"valuation"/index_code/f"{kind}.json"
