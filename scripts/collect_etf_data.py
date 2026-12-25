@@ -79,10 +79,14 @@ def collect_etfs():
     else: raise RuntimeError("ETF pagination exceeded safety limit")
     if len(seen)!=total: raise RuntimeError(f"ETF pagination incomplete: {len(seen)}/{total}")
 
-    # Keep only ETFs with an index code; exclude bond-linked indexes.
+    # Keep only ETFs with scale > 30 million, an index code, and a non-bond index.
     eligible = []
-    no_index_code = bond_index = 0
+    no_index_code = bond_index = removed_scale = 0
     for item in raw_items:
+        scale=item.get("scale")
+        if scale is None or scale <= 30_000_000:
+            removed_scale += 1
+            continue
         index_code=str(item.get("index_code") or "").strip()
         index_name=str(item.get("index_name") or "")
         if not index_code:
@@ -105,10 +109,11 @@ def collect_etfs():
             by_index[key]=item
     items=sorted(by_index.values(),key=lambda x:(x["scale"] is not None, x["scale"] or 0),reverse=True)
     stats={"pages":page,"total":total,"source_collected":len(raw_items),
+           "removed_scale_missing_or_le_30m":removed_scale,
            "removed_no_index_code":no_index_code,"removed_bond_index":bond_index,
            "removed_same_index":len(eligible)-len(items),"collected":len(items)}
     print(f"ETF shrink: {len(raw_items)} source -> {len(items)} kept; "
-          f"no index {no_index_code}, bond index {bond_index}, duplicate index {len(eligible)-len(items)}",flush=True)
+          f"scale missing/<=30m {removed_scale}, no index {no_index_code}, bond index {bond_index}, duplicate index {len(eligible)-len(items)}",flush=True)
     return items,stats
 
 def parse_kline_page(code: str, begin: str):
