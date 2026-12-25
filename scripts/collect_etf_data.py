@@ -13,13 +13,13 @@ STATUS_PATH = DATA / "status.json"
 HEADERS = {"Accept":"application/json, text/plain, */*", "User-Agent":"Mozilla/5.0 (compatible; quant-etf-research/1.0)", "pro":"RedRocket-PC", "pla":"rr_Mac"}
 ETF_PAGE_SIZE, KLINE_PAGE_SIZE = 500, 1000
 MAX_ETF_PAGES, MAX_KLINE_PAGES = 500, 100
-REQUEST_GAP_SECONDS = 1.0
+REQUEST_GAP_SECONDS = 0.5  # Conservative global ceiling: up to 2 request starts/second
 KLINE_GAP_SECONDS = 1.5
-VALUATION_GAP_SECONDS = 1.5
 RETRY_DELAYS = [3600, 21600, 86400]
 LAST_REQUEST_AT = 0.0
 REQUEST_LOCK = threading.Lock()
-MAX_WORKERS = 3
+STATUS_LOCK = threading.Lock()
+MAX_WORKERS = 6
 CHECKPOINT_EVERY = 5
 CHECKPOINT_INTERVAL_SECONDS = 120
 MAX_TASK_SECONDS = 1800
@@ -274,7 +274,6 @@ def collect_valuation(index_code: str, force: bool):
                 else:
                     outcomes[kind]="empty"
                 points[kind]=len(rows)
-            time.sleep(VALUATION_GAP_SECONDS)
         except Exception as exc:
             outcomes[kind]="failed"
             points[kind]=len(existing.get(kind,{}).get("data",[]))
@@ -364,6 +363,8 @@ def run():
         def execute(task):
             key,kind,code=task
             task_started=time.monotonic()
+            with STATUS_LOCK:
+                update_task(status,key,"running")
             print(f"Task started: {key}",flush=True)
             try:
                 if kind=="kline":
@@ -375,9 +376,7 @@ def run():
                 return key,kind,"failed",{},str(exc)
             finally:
                 print(f"Task finished: {key} elapsed={time.monotonic()-task_started:.1f}s",flush=True)
-        # Mark tasks running in the coordinator before dispatching worker threads.
-        for key,_,_ in pending:
-            update_task(status,key,"running")
+        # Mark each task running only when a worker actually starts it.
         print(f"Dispatching {len(pending)} tasks with max_workers={MAX_WORKERS}; resumed={resume_force}; checkpoint_every={CHECKPOINT_EVERY} tasks or {CHECKPOINT_INTERVAL_SECONDS}s",flush=True)
         last_checkpoint=time.monotonic()
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
@@ -385,14 +384,16 @@ def run():
             for future in as_completed(futures):
                 key,kind,state,details,error=future.result()
                 if error:
-                    update_task(status,key,"failed",last_error=error)
+                    with STATUS_LOCK:
+                        update_task(status,key,"failed",last_error=error)
                     counts["failed"]+=1
                     print(f"Task {key} failed: {error}",file=sys.stderr,flush=True)
                 else:
-                    if kind=="kline":
-                        update_task(status,key,"success",last_success_date=details["end"],**details)
-                    else:
-                        update_task(status,key,state,**details)
+                    with STATUS_LOCK:
+                        if kind=="kline":
+                            update_task(status,key,"success",last_success_date=details["end"],**details)
+                        else:
+                            update_task(status,key,state,**details)
                     counts[state]+=1
                 completed_since_checkpoint+=1
                 print(f"Progress: {completed_since_checkpoint}/{len(pending)} newly completed in this run; counts={counts}",flush=True)
