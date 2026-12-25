@@ -1,5 +1,8 @@
+import sys
 import unittest
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from data_validation import validate_etf_list, validate_kline, validate_valuation
 
 ETF_FIELDS = ["code", "name", "scale", "index_name", "index_code", "premium_rate_pct"]
