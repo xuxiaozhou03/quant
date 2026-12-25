@@ -29,13 +29,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Validate collector syntax
-        run: python -m py_compile scripts/collect_etf_data.py
-      - name: Collect all ETF data
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/collect_etf_data.py scripts/data_validation.py scripts/run_collector.py
+      - name: Run data quality unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Collect and validate before saving
         env:
           FORCE: ${{ inputs.force }}
           GITHUB_RUN_ID: ${{ github.run_id }}
-        run: python scripts/collect_etf_data.py
+        run: python scripts/run_collector.py
       - name: Commit remaining data and task status
         if: always() && !cancelled()
         run: |
