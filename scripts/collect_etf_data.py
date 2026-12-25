@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect normalized ETF research data; no cookies or credentials required."""
+"""Collect all eligible ETF research data with persistent task state."""
 from __future__ import annotations
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -8,20 +8,32 @@ from typing import Any
 
 BASE = "https://hongsehuojian.com"
 DATA, OUT = Path("data"), Path("output")
+STATUS_PATH = DATA / "status.json"
 HEADERS = {"Accept":"application/json, text/plain, */*", "User-Agent":"Mozilla/5.0 (compatible; quant-etf-research/1.0)", "pro":"RedRocket-PC", "pla":"rr_Mac"}
-SECURITY_CODE = os.getenv("SECURITY_CODE", "510300.SH").strip().upper()
-INDEX_CODE = os.getenv("INDEX_CODE", "000300.SH").strip().upper()
 ETF_PAGE_SIZE, KLINE_PAGE_SIZE = 20, 1000
 MAX_ETF_PAGES, MAX_KLINE_PAGES = 500, 100
+REQUEST_GAP_SECONDS = 1.0
+KLINE_GAP_SECONDS = 1.5
+VALUATION_GAP_SECONDS = 1.5
+RETRY_DELAYS = [3600, 21600, 86400]
+LAST_REQUEST_AT = 0.0
+FORCE = os.getenv("FORCE", "false").strip().lower() in ("1", "true", "yes", "on")
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 def request_json(path: str, params: dict[str, str]) -> dict[str, Any]:
+    global LAST_REQUEST_AT
     url = f"{BASE}{path}?{urllib.parse.urlencode(params)}"
     last_error = None
     for attempt in range(5):
+        wait = REQUEST_GAP_SECONDS - (time.monotonic() - LAST_REQUEST_AT)
+        if wait > 0: time.sleep(wait)
         req = urllib.request.Request(url, headers=HEADERS)
         try:
             with urllib.request.urlopen(req, timeout=60) as response:
                 status, body = response.status, response.read()
+            LAST_REQUEST_AT = time.monotonic()
             if status != 200: raise RuntimeError(f"Unexpected HTTP {status} for {path}")
             payload = json.loads(body)
             if not isinstance(payload, dict) or str(payload.get("code")) != "200":
@@ -30,10 +42,12 @@ def request_json(path: str, params: dict[str, str]) -> dict[str, Any]:
                 raise RuntimeError(f"Missing data envelope for {path}")
             return payload
         except urllib.error.HTTPError as exc:
+            LAST_REQUEST_AT = time.monotonic()
             if exc.code not in (408, 425, 429, 500, 502, 503, 504):
                 raise RuntimeError(f"HTTP {exc.code} for {path}: {exc.read(500)!r}") from exc
             last_error = exc
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            LAST_REQUEST_AT = time.monotonic()
             last_error = exc
         if attempt < 4:
             delay = min(30, 2 ** attempt * 2)
@@ -50,9 +64,47 @@ def iso_date(v: Any) -> str:
     s = str(v or "")
     return f"{s[:4]}-{s[4:6]}-{s[6:]}" if len(s)==8 and s.isdigit() else s
 
+def load_json(path: Path, default: Any) -> Any:
+    try: return json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError): return default
+
 def save_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)+"\n", encoding="utf-8")
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)+"\n", encoding="utf-8")
+    tmp.replace(path)
+
+def read_status() -> dict[str, Any]:
+    value = load_json(STATUS_PATH, {"version":1,"tasks":{}})
+    if not isinstance(value, dict) or not isinstance(value.get("tasks"), dict):
+        value = {"version":1,"tasks":{}}
+    value.setdefault("version", 1)
+    return value
+
+def write_status(status: dict[str, Any]) -> None:
+    status["updated_at"] = now_iso()
+    save_json(STATUS_PATH, status)
+
+def retry_due(task: dict[str, Any]) -> bool:
+    value = task.get("next_retry_at")
+    if not value: return True
+    try: return datetime.fromisoformat(value) <= datetime.now(timezone.utc)
+    except (TypeError, ValueError): return True
+
+def update_task(status: dict[str, Any], key: str, state: str, **extra: Any) -> None:
+    tasks = status.setdefault("tasks", {})
+    old = tasks.get(key, {})
+    attempts = int(old.get("attempts", 0))
+    record = {**old, "status":state, "last_attempt_at":now_iso(), **extra}
+    if state == "success":
+        record.update({"attempts":0, "next_retry_at":None, "last_error":None})
+    elif state in ("partial", "empty", "failed"):
+        attempts += 1
+        delay = RETRY_DELAYS[min(attempts-1, len(RETRY_DELAYS)-1)]
+        record.update({"attempts":attempts,
+                       "next_retry_at":(datetime.now(timezone.utc)+timedelta(seconds=delay)).isoformat()})
+    tasks[key] = record
+    write_status(status)
 
 def collect_etfs():
     endpoint="/fundex-quote/allPage/findListByEtf"
@@ -69,8 +121,8 @@ def collect_etfs():
             code=str(row.get("securityCode") or "").strip().upper()
             if not code or code in seen: continue
             seen.add(code)
-            raw_items.append({"code":code,"name":row.get("securityName"),
-                "scale":number(row.get("scale")),"index_name":row.get("trackingIndex"),"index_code":row.get("trackIndex"),
+            raw_items.append({"code":code,"name":row.get("securityName"),"scale":number(row.get("scale")),
+                "index_name":row.get("trackingIndex"),"index_code":row.get("trackIndex"),
                 "premium_rate_pct":number(row.get("premiumRate"))})
         print(f"ETF page {page}: {len(batch)} rows; unique {len(seen)}/{total}",flush=True)
         if len(seen)>=total: break
@@ -79,45 +131,39 @@ def collect_etfs():
     else: raise RuntimeError("ETF pagination exceeded safety limit")
     if len(seen)!=total: raise RuntimeError(f"ETF pagination incomplete: {len(seen)}/{total}")
 
-    # Keep only ETFs with scale > 30 million, an index code, and a non-bond index.
-    eligible = []
-    no_index_code = bond_index = removed_scale = 0
+    eligible, no_index_code, bond_index, removed_scale = [], 0, 0, 0
     for item in raw_items:
         scale=item.get("scale")
-        if scale is None or scale <= 30_000_000:
-            removed_scale += 1
+        if scale is None or scale<=30_000_000:
+            removed_scale+=1
             continue
         index_code=str(item.get("index_code") or "").strip()
         index_name=str(item.get("index_name") or "")
         if not index_code:
-            no_index_code += 1
+            no_index_code+=1
             continue
         if "债" in index_name:
-            bond_index += 1
+            bond_index+=1
             continue
         item["index_code"]=index_code
         eligible.append(item)
-
-    # Keep the largest-scale ETF for each tracked index.
-    by_index = {}
+    by_index={}
     for item in eligible:
         key=item["index_code"]
-        current=by_index.get(key)
-        scale=item["scale"] if item["scale"] is not None else float("-inf")
-        current_scale=(current["scale"] if current and current["scale"] is not None else float("-inf"))
-        if current is None or scale>current_scale:
+        if key not in by_index or item["scale"]>by_index[key]["scale"]:
             by_index[key]=item
-    items=sorted(by_index.values(),key=lambda x:(x["scale"] is not None, x["scale"] or 0),reverse=True)
+    items=sorted(by_index.values(),key=lambda x:x["scale"],reverse=True)
     stats={"pages":page,"total":total,"source_collected":len(raw_items),
-           "removed_scale_missing_or_le_30m":removed_scale,
-           "removed_no_index_code":no_index_code,"removed_bond_index":bond_index,
-           "removed_same_index":len(eligible)-len(items),"collected":len(items)}
-    print(f"ETF shrink: {len(raw_items)} source -> {len(items)} kept; "
-          f"scale missing/<=30m {removed_scale}, no index {no_index_code}, bond index {bond_index}, duplicate index {len(eligible)-len(items)}",flush=True)
-    return items,stats
+        "removed_scale_missing_or_le_30m":removed_scale,"removed_no_index_code":no_index_code,
+        "removed_bond_index":bond_index,"removed_same_index":len(eligible)-len(items),"collected":len(items)}
+    fields=["code","name","scale","index_name","index_code","premium_rate_pct"]
+    save_json(DATA/"etf"/"list.json",{"fields":fields,"data":[[x.get(k) for k in fields] for x in items]})
+    print(f"ETF list saved: {len(items)} retained from {len(raw_items)} source rows",flush=True)
+    return items, stats
 
 def parse_kline_page(code: str, begin: str):
-    d=request_json("/fundex-quote/line/kline",{"securityCode":code,"count":f"-{KLINE_PAGE_SIZE}","begin":begin,"period":"day","adjust":"1","ts":str(int(time.time()*1000))})["data"]
+    d=request_json("/fundex-quote/line/kline",{"securityCode":code,"count":f"-{KLINE_PAGE_SIZE}","begin":begin,
+        "period":"day","adjust":"1","ts":str(int(time.time()*1000))})["data"]
     cols=[x.strip() for x in str(d.get("columns","")).split(",")]
     raw=d.get("items")
     if not cols or not isinstance(raw,str): raise RuntimeError(f"K-line schema invalid: {code}")
@@ -128,70 +174,148 @@ def parse_kline_page(code: str, begin: str):
         if len(vals)!=len(cols): raise RuntimeError(f"K-line column mismatch {len(vals)} != {len(cols)}")
         r=dict(zip(cols,vals))
         if not r.get("tradeDate"): continue
-        out.append({"date":iso_date(r.get("tradeDate")),"open":number(r.get("open")),
-            "high":number(r.get("high")),"low":number(r.get("low")),"close":number(r.get("close")),
-            "volume":number(r.get("volume")),"amount":number(r.get("amount")),"change":number(r.get("change")),
-            "change_pct":number(r.get("changePercent"))})
+        out.append({"date":iso_date(r.get("tradeDate")),"open":number(r.get("open")),"high":number(r.get("high")),
+            "low":number(r.get("low")),"close":number(r.get("close")),"volume":number(r.get("volume")),
+            "amount":number(r.get("amount")),"change":number(r.get("change")),"change_pct":number(r.get("changePercent"))})
     return out
 
-def collect_klines(code: str):
-    anchor=date.today(); rows_by_date={}
-    for page in range(1,MAX_KLINE_PAGES+1):
+def read_existing_klines(code: str) -> dict[str, dict[str, Any]]:
+    path=DATA/"klines"/f"{code}.json"
+    obj=load_json(path,{})
+    fields=obj.get("fields",[]) if isinstance(obj,dict) else []
+    rows={}
+    if isinstance(obj,dict) and isinstance(obj.get("data"),list):
+        for values in obj["data"]:
+            if isinstance(values,list) and len(values)==len(fields):
+                row=dict(zip(fields,values))
+                if row.get("date"): rows[row["date"]]=row
+    return rows
+
+def collect_klines(code: str, force: bool):
+    existing=read_existing_klines(code)
+    rows_by_date={} if force else dict(existing)
+    anchor=date.today()
+    if force or not existing:
+        for page in range(1,MAX_KLINE_PAGES+1):
+            batch=parse_kline_page(code,anchor.strftime("%Y%m%d"))
+            if not batch: break
+            for row in batch: rows_by_date[row["date"]]=row
+            oldest=min(date.fromisoformat(x["date"]) for x in batch)
+            print(f"{code} full K-line page {page}: {len(batch)} rows; oldest {oldest}",flush=True)
+            if len(batch)<KLINE_PAGE_SIZE: break
+            next_anchor=oldest-timedelta(days=1)
+            if next_anchor>=anchor: raise RuntimeError("K-line pagination made no backward progress")
+            anchor=next_anchor
+            time.sleep(KLINE_GAP_SECONDS)
+        else: raise RuntimeError(f"K-line pagination exceeded safety limit: {code}")
+    else:
+        # The source endpoint returns the latest window ending at the supplied date.
         batch=parse_kline_page(code,anchor.strftime("%Y%m%d"))
-        if not batch: break
-        before=len(rows_by_date)
-        for row in batch: rows_by_date.setdefault(row["date"],row)
-        oldest=min(date.fromisoformat(x["date"]) for x in batch)
-        print(f"K-line page {page}: {len(batch)} rows; oldest {oldest}; unique {len(rows_by_date)}",flush=True)
-        if len(batch)<KLINE_PAGE_SIZE: break
-        next_anchor=oldest-timedelta(days=1)
-        if next_anchor>=anchor or len(rows_by_date)==before: raise RuntimeError("K-line pagination made no backward progress")
-        anchor=next_anchor; time.sleep(.2)
-    else: raise RuntimeError("K-line pagination exceeded safety limit")
+        for row in batch: rows_by_date[row["date"]]=row
+        print(f"{code} incremental K-line window: {len(batch)} rows merged",flush=True)
+    if not rows_by_date: raise RuntimeError(f"No K-line data for {code}")
+    fields=["date","open","high","low","close","volume","amount","change","change_pct"]
     rows=[rows_by_date[k] for k in sorted(rows_by_date)]
-    if not rows: raise RuntimeError(f"No K-line data for {code}")
-    return rows,{"pages":page,"count":len(rows),"start":rows[0]["date"],"end":rows[-1]["date"],"adjustment":"前复权"}
+    save_json(DATA/"klines"/f"{code}.json",{"code":code,"adjustment":"前复权","fields":fields,
+        "data":[[x.get(k) for k in fields] for x in rows]})
+    return {"count":len(rows),"start":rows[0]["date"],"end":rows[-1]["date"],"fetched_window":len(batch)}
 
-def collect_valuation(index_code: str):
-    result={}
+def read_existing_valuation(index_code: str) -> dict[str, Any]:
+    obj=load_json(DATA/"index"/f"{index_code}.json",{})
+    return obj.get("valuation",{}) if isinstance(obj,dict) and isinstance(obj.get("valuation"),dict) else {}
+
+def collect_valuation(index_code: str, force: bool):
+    existing=read_existing_valuation(index_code)
+    result={} if force else dict(existing)
+    outcomes={}
     for kind in ("PE","PB","PS"):
-        d=request_json("/fundex-quote/index/valuation",{"securityCode":index_code,"valuationType":kind,"timeInterval":"last_5_years","ts":str(int(time.time()*1000))})["data"]
-        raw=d.get("items")
-        if not isinstance(raw,list) or not raw: raise RuntimeError(f"{kind} valuation has no history")
-        series=[{"date":iso_date(x.get("tradeDate")),"value":number(x.get("valuationValue")),
-                 "historical_percentile":number(x.get("historicalPercentile"))} for x in raw]
-        series.sort(key=lambda x:x["date"])
-        result[kind]={"fields":["date","value","historical_percentile"],
-                      "data":[[x["date"],x["value"],x["historical_percentile"]] for x in series]}
-        print(f"Valuation {kind}: {len(series)} points",flush=True)
-    return result
+        try:
+            d=request_json("/fundex-quote/index/valuation",{"securityCode":index_code,"valuationType":kind,
+                "timeInterval":"last_5_years","ts":str(int(time.time()*1000))})["data"]
+            raw=d.get("items")
+            if not isinstance(raw,list) or not raw:
+                outcomes[kind]="empty"
+            else:
+                series=[{"date":iso_date(x.get("tradeDate")),"value":number(x.get("valuationValue")),
+                    "historical_percentile":number(x.get("historicalPercentile"))} for x in raw if x.get("tradeDate")]
+                merged={} if force else {x[0]:x for x in (result.get(kind,{}).get("data",[]))}
+                for x in series: merged[x["date"]]=[x["date"],x["value"],x["historical_percentile"]]
+                rows=[merged[k] for k in sorted(merged)]
+                result[kind]={"fields":["date","value","historical_percentile"],"data":rows}
+                outcomes[kind]="success" if rows else "empty"
+            time.sleep(VALUATION_GAP_SECONDS)
+        except Exception as exc:
+            outcomes[kind]="failed"
+            print(f"Valuation {index_code} {kind} failed: {exc}",file=sys.stderr,flush=True)
+    if result:
+        save_json(DATA/"index"/f"{index_code}.json",{"index_code":index_code,"valuation":result})
+    good=sum(v=="success" for v in outcomes.values())
+    if good==3: state="success"
+    elif good>0: state="partial"
+    elif all(v=="empty" for v in outcomes.values()): state="empty"
+    else: state="failed"
+    dates=[row[0] for v in result.values() for row in v.get("data",[]) if row and row[0]]
+    return state, {"series_status":outcomes,"last_success_date":max(dates) if dates else None,
+        "series_points":{k:len(v.get("data",[])) for k,v in result.items()}}
 
-def main():
+def run():
     OUT.mkdir(exist_ok=True)
-    report={"started_at":datetime.now(timezone.utc).isoformat(),"security_code":SECURITY_CODE,"index_code":INDEX_CODE,"checks":{},"overall_status":"failed"}
+    DATA.mkdir(exist_ok=True)
+    status=read_status()
+    report={"started_at":now_iso(),"force":FORCE,"checks":{},"overall_status":"failed"}
+    if FORCE:
+        for key, old in list(status.get("tasks",{}).items()):
+            status["tasks"][key]={**old,"status":"pending","attempts":0,"next_retry_at":None,"last_error":None}
+        write_status(status)
     try:
-        etfs,stats=collect_etfs()
-        selected=next((x for x in etfs if x["code"]==SECURITY_CODE),None)
-        if selected is None: raise RuntimeError(f"ETF {SECURITY_CODE} not found in complete list")
-        klines,kstats=collect_klines(SECURITY_CODE)
-        valuations=collect_valuation(INDEX_CODE)
-        # Write only after every dataset has been fetched and validated: no partial final data.
-        etf_fields=["code","name","scale","index_name","index_code","premium_rate_pct"]
-        save_json(DATA/"etf"/"list.json",{"fields":etf_fields,
-            "data":[[x.get(k) for k in etf_fields] for x in etfs]})
-        kline_fields=["date","open","high","low","close","volume","amount","change","change_pct"]
-        save_json(DATA/"klines"/f"{SECURITY_CODE}.json",{"code":SECURITY_CODE,"adjustment":"前复权",
-            "fields":kline_fields,"data":[[x.get(k) for k in kline_fields] for x in klines]})
-        save_json(DATA/"index"/f"{INDEX_CODE}.json",{"index_code":INDEX_CODE,"valuation":valuations})
-        report["checks"]={"etf_list":{"status":"passed",**stats},"kline":{"status":"passed",**kstats},
-                          "valuation":{"status":"passed",**{k:len(v["data"]) for k,v in valuations.items()}}}
-        report["overall_status"]="passed"
-        print("PASS normalized final datasets written to data/",flush=True)
+        update_task(status,"etfs","running")
+        try:
+            etfs, stats=collect_etfs()
+            update_task(status,"etfs","success",last_success_date=date.today().isoformat(),**stats)
+            report["checks"]["etfs"]={"status":"success",**stats}
+        except Exception as exc:
+            update_task(status,"etfs","failed",last_error=str(exc))
+            raise
+        tasks=[(f"{x['code']}_kline","kline",x["code"]) for x in etfs]
+        index_codes=sorted({x["index_code"] for x in etfs})
+        tasks += [(f"{x}_valuation","valuation",x) for x in index_codes]
+        active={key for key,_,_ in tasks}
+        for key in list(status["tasks"]):
+            if key not in active and key!="etfs":
+                status["tasks"][key]["status"]="obsolete"
+        write_status(status)
+        counts={"success":0,"partial":0,"empty":0,"failed":0,"skipped":0}
+        for key, kind, code in tasks:
+            old=status["tasks"].get(key,{})
+            if not FORCE and old.get("status") in ("failed","empty","partial") and not retry_due(old):
+                counts["skipped"]+=1
+                continue
+            update_task(status,key,"running")
+            try:
+                if kind=="kline":
+                    details=collect_klines(code,FORCE)
+                    update_task(status,key,"success",last_success_date=details["end"],**details)
+                    counts["success"]+=1
+                else:
+                    state,details=collect_valuation(code,FORCE)
+                    update_task(status,key,state,**details)
+                    counts[state]+=1
+            except Exception as exc:
+                update_task(status,key,"failed",last_error=str(exc))
+                counts["failed"]+=1
+                print(f"Task {key} failed: {exc}",file=sys.stderr,flush=True)
+            time.sleep(KLINE_GAP_SECONDS if kind=="kline" else VALUATION_GAP_SECONDS)
+        report["task_counts"]=counts
+        report["overall_status"]="passed" if counts["failed"]==0 and counts["partial"]==0 else "partial"
+        print(f"Collection complete: {counts}",flush=True)
         return 0
     except Exception as exc:
-        report["error"]=str(exc); print(f"FAIL collection: {exc}",file=sys.stderr,flush=True); return 1
+        report["error"]=str(exc)
+        print(f"FATAL collection: {exc}",file=sys.stderr,flush=True)
+        return 1
     finally:
-        report["finished_at"]=datetime.now(timezone.utc).isoformat()
+        report["finished_at"]=now_iso()
         save_json(OUT/"validation-report.json",report)
+        write_status(status)
 
-if __name__=="__main__": raise SystemExit(main())
+if __name__=="__main__": raise SystemExit(run())
