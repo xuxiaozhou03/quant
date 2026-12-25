@@ -340,6 +340,7 @@ def run():
             if key not in active and key!="etfs":
                 status["tasks"][key]["status"]="obsolete"
         write_status(status)
+        checkpoint_push("initialized")
         counts={"success":0,"partial":0,"empty":0,"failed":0,"skipped":0}
         completed_since_checkpoint=0
         pending=[]
@@ -356,9 +357,9 @@ def run():
             key,kind,code=task
             try:
                 if kind=="kline":
-                    details=collect_klines(code,FORCE and not resume_force)
+                    details=collect_klines(code,FORCE)
                     return key,kind,"success",details,None
-                state,details=collect_valuation(code,FORCE and not resume_force)
+                state,details=collect_valuation(code,FORCE)
                 return key,kind,state,details,None
             except Exception as exc:
                 return key,kind,"failed",{},str(exc)
