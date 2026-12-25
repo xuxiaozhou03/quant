@@ -129,7 +129,9 @@ def collect_etfs():
         if not batch: raise RuntimeError(f"ETF pagination stopped early at {len(seen)}/{total}")
         time.sleep(.2)
     else: raise RuntimeError("ETF pagination exceeded safety limit")
-    if len(seen)!=total: raise RuntimeError(f"ETF pagination incomplete: {len(seen)}/{total}")
+    # The upstream total can lag the actual paginated rows by one or more entries.
+    # Treat the list as complete once we have reached or exceeded the reported total.
+    if len(seen)<total: raise RuntimeError(f"ETF pagination incomplete: {len(seen)}/{total}")
 
     eligible, no_index_code, bond_index, removed_scale = [], 0, 0, 0
     for item in raw_items:
