@@ -35,7 +35,7 @@ jobs:
         run: python -m py_compile scripts/build_features.py scripts/validate_features.py
       - name: Run feature unit tests
         run: python -m unittest discover -s tests -v
-      - name: Build daily features and full-market ranks
+      - name: Build daily features and tracked-universe ranks
         run: |
           python scripts/build_features.py
       - name: Validate generated features
