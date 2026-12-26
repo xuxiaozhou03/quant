@@ -76,12 +76,12 @@ No hidden weights, opaque composite score, or inferred buy/sell recommendation i
 The latest panel contains one row per tracked ETF with a valid latest feature row:
 - identity: code, name, index_name, index_code, current scale snapshot;
 - feature_date;
-- returns and full-universe ranks for 1/5/20/60/120/250 trading days;
+- returns and full-universe ranks for 1/5/20/60/120/250 trading days;\n- 5-observation change in 20-day return rank (previous rank minus current rank; positive means improving), 5-observation change in 20-day return, and count of top-quintile 20-day-rank observations among the latest 20 market dates;
 - 20/60/250-day volatility, maximum drawdown and ranks;
 - 20-day average amount and rank;
 - PE/PB/PS historical percentile and their ranks, where available.
 
-Do not create an aggregate strength score. Users can sort/filter dimensions independently. Current scale is a snapshot only and must not be backfilled into historical rows.
+Do not create an aggregate strength score. Users can sort/filter dimensions independently. Rank persistence uses the top 20% of valid ETF ranks on each date. Current scale is a snapshot only and must not be backfilled into historical rows.
 
 ## 7. Index valuation
 
