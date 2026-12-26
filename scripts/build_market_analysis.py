@@ -335,8 +335,8 @@ def index_valuation_panel(
     fields = [
         "index_code", "index_name", "etf_code", "valuation_level", "feature_date",
         *[f"{kind}_{suffix}" for kind in ("pe", "pb", "ps") for suffix in ("value", "percentile", "change_20d", "zscore")],
-        *[f"{kind}_percentile_return_20d_pair_count" for kind in ("pe", "pb", "ps")],
-        *[f"{kind}_percentile_return_20d_correlation" for kind in ("pe", "pb", "ps")],
+        *[f"{kind}_{metric}_return_20d_pair_count" for kind in ("pe", "pb", "ps") for metric in ("percentile", "change_20d")],
+        *[f"{kind}_{metric}_return_20d_correlation" for kind in ("pe", "pb", "ps") for metric in ("percentile", "change_20d")],
     ]
     output: list[list[Any]] = []
     for etf in etfs:
@@ -349,7 +349,9 @@ def index_valuation_panel(
         if not index_rows:
             continue
         etf_by_day = {row["date"]: row for row in feature_sets[code]}
-        pairs_by_kind: dict[str, list[tuple[float, float]]] = {kind: [] for kind in ("pe", "pb", "ps")}
+        pairs_by_kind: dict[str, dict[str, list[tuple[float, float]]]] = {
+            kind: {"percentile": [], "change_20d": []} for kind in ("pe", "pb", "ps")
+        }
         for index_row in index_rows:
             etf_row = etf_by_day.get(index_row["date"])
             if etf_row is None:
@@ -358,9 +360,10 @@ def index_valuation_panel(
             if etf_return is None:
                 continue
             for kind in ("pe", "pb", "ps"):
-                percentile = finite(index_row.get(f"{kind}_percentile"))
-                if percentile is not None:
-                    pairs_by_kind[kind].append((percentile, etf_return))
+                for metric in ("percentile", "change_20d"):
+                    value = finite(index_row.get(f"{kind}_{metric}"))
+                    if value is not None:
+                        pairs_by_kind[kind][metric].append((value, etf_return))
         latest = index_rows[-1]
         row: dict[str, Any] = {
             "index_code": index_code,
@@ -371,9 +374,10 @@ def index_valuation_panel(
             **latest,
         }
         for kind in ("pe", "pb", "ps"):
-            pairs = pairs_by_kind[kind]
-            row[f"{kind}_percentile_return_20d_pair_count"] = len(pairs)
-            row[f"{kind}_percentile_return_20d_correlation"] = correlation(pairs)
+            for metric in ("percentile", "change_20d"):
+                pairs = pairs_by_kind[kind][metric]
+                row[f"{kind}_{metric}_return_20d_pair_count"] = len(pairs)
+                row[f"{kind}_{metric}_return_20d_correlation"] = correlation(pairs)
         output.append([row.get(field) for field in fields])
     return fields, output
 
@@ -454,7 +458,7 @@ def build() -> dict[str, int | str]:
             "interpretation": "descriptive association, not causation or forecast",
         },
         "valuation_return_relationship": {
-            "metric": "tracking-index PE/PB/PS historical percentile versus its representative ETF return_20d",
+            "metric": "tracking-index PE/PB/PS historical percentile and 20-day change versus its representative ETF return_20d",
             "alignment": "exact trading dates only; no forward fill",
             "minimum_pairs": MIN_TREND_SAMPLE,
             "interpretation": "historical correlation is descriptive, not causal or predictive",
