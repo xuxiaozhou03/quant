@@ -50,7 +50,7 @@ Also calculate total tracked-universe `amount_ma_20d` across ETFs with valid val
 
 Market state is descriptive, not a forecast or trade signal. The output must preserve component values and human-readable reasons.
 
-Trend/breadth dimension (configurable, versioned thresholds):
+Trend/breadth dimension (thresholds are sourced from versioned `config/market_analysis.json`):
 - `strong`: median 20-day return is positive and 20-day advancing ratio is at least 0.55.
 - `weak`: median 20-day return is negative and 20-day advancing ratio is at most 0.45.
 - `mixed`: all other cases.
@@ -69,7 +69,7 @@ Combined label:
 - If either dimension is insufficient, combined label is `insufficient`.
 - Include trend and risk component values, thresholds/percentile, valid sample counts, and reason text in the daily output.
 
-No hidden weights, opaque composite score, or inferred buy/sell recommendation is allowed.
+The market-state label is recalculated independently for each trading date; there is no smoothing or hysteresis in v1. A label change is descriptive only. No hidden weights, opaque composite score, or inferred buy/sell recommendation is allowed.
 
 ## 6. ETF strength panel
 
@@ -87,7 +87,7 @@ Do not create an aggregate strength score. Users can sort/filter dimensions inde
 
 Valuation observations are index-level data joined by ETF `index_code`, not ETF-specific valuation. Existing `data/features/index/` is the canonical time series. Any analysis view must retain `index_code` and clearly label PE/PB/PS as tracking-index valuation. Do not average unrelated indices into one market valuation number.
 
-## 8. Quality checks
+The source-of-truth thresholds and lookback parameters live in `config/market_analysis.json`. The generated `analysis_definitions.json` embeds the exact config used to build the outputs.\n\n## 8. Quality checks
 
 - Strictly increasing, unique trading dates.
 - No duplicate ETF code in latest panel.
