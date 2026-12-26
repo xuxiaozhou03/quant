@@ -14,6 +14,7 @@ page.on("response", response => {
   }
 });
 const heading = () => page.locator("#app h1").first();
+const waitMarket = async () => page.waitForSelector(".market-date-bar");
 const waitHeading = async expected => {
   await page.waitForFunction(value => document.querySelector("#app h1")?.textContent.includes(value), expected);
 };
@@ -24,8 +25,8 @@ const waitDetail = async () => {
 try {
   const manifestResponse = await page.goto(base, { waitUntil: "networkidle" });
   assert.equal(manifestResponse.status(), 200, "site entry should load");
-  await waitHeading("市场总览");
-  assert.match(await heading().textContent(), /市场总览/);
+  await waitMarket();
+  assert.equal(await page.locator("#app .page-heading").count(), 0, "market overview should not render a redundant page heading");
   assert.match(await page.locator("#data-status-text").textContent(), /ETFs/);
   const marketHistory = await page.evaluate(async () => {
     const manifest = await (await fetch("./data/manifest.json")).json();
@@ -99,7 +100,8 @@ try {
   }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base, { waitUntil: "networkidle" });
-  await waitHeading("市场总览");
+  await waitMarket();
+  assert.equal(await page.locator("#app .page-heading").count(), 0, "mobile market overview should omit page heading");
   assert.ok(await page.locator(".mobile-nav").isVisible(), "mobile navigation should be visible");
   assert.ok(!(await page.locator(".sidebar").isVisible()), "desktop sidebar should be hidden on mobile");
   assert.ok(await page.locator("#provenance-footer-link").isVisible(), "mobile footer should expose provenance link");
@@ -108,6 +110,30 @@ try {
     scroll: document.documentElement.scrollWidth
   }));
   assert.ok(dimensions.scroll <= dimensions.client + 1, `mobile layout overflows horizontally: ${JSON.stringify(dimensions)}`);
+
+  await page.goto(base + "#/etfs", { waitUntil: "networkidle" });
+  await waitHeading("ETF 行情");
+  const mobileTable = page.locator(".quote-table");
+  assert.equal(await mobileTable.locator("thead th").count(), 9, "mobile ETF table should expose all six return horizons");
+  const tableDimensions = await page.locator(".quote-table-wrap").evaluate(el => ({client:el.clientWidth,scroll:el.scrollWidth}));
+  assert.ok(tableDimensions.scroll > tableDimensions.client, "ETF table should scroll horizontally inside its own container on mobile");
+  assert.equal(await mobileTable.locator("tbody tr").first().locator("td").first().evaluate(el => getComputedStyle(el).position), "sticky", "ETF name column should remain fixed while scrolling");
+  const mobileCategory = page.locator("#etf-category");
+  const categoryOptions = await mobileCategory.locator("option").evaluateAll(nodes => nodes.map(n => n.value).filter(v => v !== "all"));
+  if (categoryOptions.length) {
+    await mobileCategory.selectOption(categoryOptions[0]);
+    assert.ok(await page.locator(".quote-table tbody tr").count() > 0, "mobile category filter should return rows");
+  }
+  await mobileCategory.selectOption("all");
+  await page.locator(".quote-table th[data-sort='return_5d']").click();
+  assert.equal(await page.locator("#etf-sort").inputValue(), "return_5d", "mobile sortable header should update the selected metric");
+  const mobileSearch = page.locator("#etf-search");
+  await mobileSearch.fill(firstCode);
+  assert.equal(await page.locator(".quote-table tbody tr").count(), 1, "mobile ETF search should filter by code");
+  await mobileSearch.fill("");
+  await page.locator("#page-size").selectOption("100");
+  await page.locator("#next").click();
+  assert.match(await page.locator(".pagination").textContent(), /2 \/ /, "mobile pagination should advance to page two");
 
   const emptyPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   trackErrors(emptyPage);
@@ -150,7 +176,7 @@ try {
     json: { schema_version: 1, stages: [{ stage: "backtest", source_commit: "test" }] }
   }));
   await provenancePage.goto(base, { waitUntil: "networkidle" });
-  await provenancePage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("市场总览"));
+  await provenancePage.waitForSelector(".market-date-bar");
   assert.ok(await provenancePage.locator("#provenance-link").isVisible(), "dashboard should expose provenance link when metadata exists");
   assert.ok((await provenancePage.locator("#provenance-link").getAttribute("href")).includes("provenance/index.json"));
   await provenancePage.close();
@@ -178,7 +204,7 @@ try {
     routes: ["market-overview", "ETF-quote-table", "ETF-detail", "research", "backtest-list", "backtest-detail", "deep-link-refresh"],
     interactions: ["market date selection", "ETF search", "category filtering", "sorting", "pagination", "detail range"],
     edgeCases: ["empty ETF universe", "missing feature fields", "manifest load failure", "missing ETF detail asset", "provenance index link"],
-    mobile: "390x844 no horizontal overflow",
+    mobile: "390x844 no horizontal overflow; ETF table horizontal scroll, sticky name column, category filter, header sort, search and pagination",
     pageErrors: pageErrors.length,
     failedDataRequests: failedDataRequests.length,
     provenanceStages: provenanceStageCount
