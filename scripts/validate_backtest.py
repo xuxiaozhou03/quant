@@ -37,10 +37,17 @@ def validate(run_dir: Path, config_override: dict[str, Any] | None = None) -> di
     strategy = config["strategy"]
     costs = config["costs"]
     lot_size = int(config["execution"]["lot_size"])
-    if config["strategy"]["weighting"] not in {"equal", "inverse_volatility", "inverse_downside_volatility"} or config["strategy"]["rebalance"] != "calendar_month_end" or not config["strategy"]["lower_rank_is_stronger"]:
+    if config["strategy"]["weighting"] not in {"equal", "inverse_volatility", "inverse_downside_volatility", "risk_parity"} or config["strategy"]["rebalance"] != "calendar_month_end" or not config["strategy"]["lower_rank_is_stronger"]:
         raise ValueError("unsupported strategy assumptions in configuration")
     if not 0 < float(config["strategy"].get("max_position_weight", 1.0)) <= 1:
         raise ValueError("invalid maximum position weight")
+    if config["strategy"]["weighting"] == "inverse_volatility" and config["strategy"].get("risk_measure") != "volatility_20d":
+        raise ValueError("inverse-volatility weighting requires volatility_20d")
+    if config["strategy"]["weighting"] == "inverse_downside_volatility" and config["strategy"].get("risk_measure") != "downside_volatility_20d":
+        raise ValueError("inverse downside weighting requires downside_volatility_20d")
+    volatility_target = config["strategy"].get("volatility_target_annualized")
+    if volatility_target is not None and float(volatility_target) <= 0:
+        raise ValueError("volatility target must be positive")
     if not 0 <= float(config.get("risk_controls", {}).get("max_gross_exposure", 1.0)) <= 1:
         raise ValueError("invalid maximum gross exposure")
     if float(config["costs"]["other_fee_rate_per_side"]) != 0 or float(config["costs"]["minimum_commission"]) != 0:
