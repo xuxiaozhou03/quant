@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "feature_definition_version": 1,
+  "date_dimension": "Exact trading-date alignment; no forward fill.",
+  "universe": {
+    "name": "current_filtered_tracked_etf_universe",
+    "etf_count": 442,
+    "membership_mode": "current_filtered_universe_not_point_in_time"
+  },
+  "missing_values": "Nulls are excluded from each metric's valid sample denominator.",
+  "return_windows": [
+    1,
+    5,
+    20,
+    60
+  ],
+  "trend": {
+    "minimum_valid_etfs": 30,
+    "strong_median_return_20d_gt": 0,
+    "strong_advancing_ratio_gte": 0.55,
+    "weak_median_return_20d_lt": 0,
+    "weak_advancing_ratio_lte": 0.45
+  },
+  "risk": {
+    "metric": "cross-sectional median of annualized volatility_20d",
+    "lookback_market_dates": 252,
+    "minimum_valid_history": 60,
+    "high_percentile_gte": 80.0,
+    "low_percentile_lte": 20.0,
+    "percentile": "100 * count(window_value <= current_value) / window_count"
+  },
+  "limitations": [
+    "Universe is the current filtered ETF list, not all listed ETFs.",
+    "Historical membership is not point-in-time and may contain survivorship/membership bias.",
+    "Scale is a current snapshot and is not historical.",
+    "Index PE/PB/PS are tracking-index valuations, not ETF-specific valuations.",
+    "No premium rate, turnover rate, ETF-index excess return, tracking error, correlation or beta is inferred."
+  ]
+}
