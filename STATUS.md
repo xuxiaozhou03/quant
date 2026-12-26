@@ -22,10 +22,10 @@
 **阶段 8：Web 展示与 GitHub Pages**
 
 - 阶段状态：进行中
-- 当前执行任务：完成 ETF 详情、市场分析、回测展示和静态数据发布的边界验证
+- 当前执行任务：完成 Pages 首次启用、线上部署和页面/资源 smoke test
 - 前置阶段：阶段 1–7 已完成
-- 当前进展：静态前端、数据 manifest、数据构建/校验脚本和 Pages workflow 已创建；前端语法与静态数据引用校验通过
-- 当前阻塞：GitHub Pages 尚未启用；仓库集成权限无法自动创建 Pages site，需要仓库管理员在 Settings → Pages 将 Source 设为 GitHub Actions。
+- 当前进展：8.1–8.7 的前端页面和静态数据发布已实现；市场、ETF 列表/详情、估值、日期筛选、回测年度表现和多实验对比已接入；数据 manifest 校验与 `node --check web/app.js` 均通过
+- 当前阻塞：GitHub Pages 尚未启用；`configure-pages` 返回 `Resource not accessible by integration`。需要仓库管理员在 Settings → Pages 将 Source 设为 GitHub Actions，之后手动运行 `Deploy GitHub Pages` 并完成线上验证。
 
 ## 已完成阶段记录
 
