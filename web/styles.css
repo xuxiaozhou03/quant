@@ -170,7 +170,7 @@ pre.data-error { white-space: pre-wrap; color: #b35a56; font-size: 11px; }
 .mobile-brand { display:flex; }
 .breadcrumb { display:none; }
 .topbar-right { gap:7px; font-size:10px; }
-.version-link { display:none; }
+/* Keep provenance visible on wider screens; the compact mobile header hides it via the mobile rule. */
 .content { width:100%; max-width:760px; padding:18px 12px 28px; }
 .footer { max-width:760px; margin:0 auto; padding:12px; flex-direction:column; gap:5px; }
 .mobile-nav { display:flex; position:fixed; left:0; right:0; bottom:0; top:auto; z-index:30; height:calc(58px + env(safe-area-inset-bottom)); padding:5px 8px calc(5px + env(safe-area-inset-bottom)); justify-content:space-around; align-items:center; background:rgba(255,255,255,.97); border-top:1px solid var(--line); border-bottom:0; box-shadow:0 -5px 18px rgba(21,37,56,.06); }
