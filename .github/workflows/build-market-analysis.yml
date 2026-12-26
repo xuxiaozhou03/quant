@@ -49,6 +49,8 @@ jobs:
         run: python scripts/build_market_analysis.py
       - name: Validate market analysis
         run: python scripts/validate_market_analysis.py
+      - name: Record reproducibility metadata
+        run: python scripts/write_provenance.py --stage market_analysis --output data/provenance/market_analysis.json --config config/market_analysis.json --input data/features --input data/etf/list.json --artifact data/analysis
       - name: Commit analysis datasets
         run: |
           git config user.name "github-actions[bot]"
