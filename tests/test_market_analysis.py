@@ -85,7 +85,7 @@ class MarketAnalysisTests(unittest.TestCase):
         features = {
             "A": [
                 {"date": f"2026-01-{i + 1:02d}", "return_20d": 0.10 + i * 0.01, "return_20d_rank": rank}
-                for i, rank in enumerate([100, 50, 45, 44, 43, 42, 40])
+                for i, rank in enumerate([2, 2, 2, 2, 2, 2, 1])
             ],
             "B": [
                 {"date": f"2026-01-{i + 1:02d}", "return_20d": -0.10, "return_20d_rank": 2}
@@ -97,9 +97,9 @@ class MarketAnalysisTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         panel_row = dict(zip(fields, rows[0]))
         self.assertEqual(panel_row["code"], "A")
-        self.assertEqual(panel_row["return_20d_rank_change_5d"], 10)
+        self.assertEqual(panel_row["return_20d_rank_change_5d"], 1)
         self.assertAlmostEqual(panel_row["return_20d_momentum_change_5d"], 0.05)
-        self.assertEqual(panel_row["return_20d_top_quintile_days_20d"], 7)
+        self.assertEqual(panel_row["return_20d_top_quintile_days_20d"], 1)
         self.assertNotIn("strength_score", fields)
 
 
