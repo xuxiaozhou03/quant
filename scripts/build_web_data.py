@@ -107,7 +107,7 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
                 "workflow": provenance.get("workflow"),
             })
         provenance_index_path.write_text(
-            json.dumps({"schema_version": 1, "stages": provenance_items}, ensure_ascii=False, separators=(",", ":")) + "\\n",
+            json.dumps({"schema_version": 1, "stages": provenance_items}, ensure_ascii=False, separators=(",", ":")) + "\n",
             encoding="utf-8",
         )
     feature_dates = [row.get("feature_date") for row in latest_by_code.values() if row.get("feature_date")]
