@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "scripts/build_market_analysis.py"
-      - "scripts/validate_market_analysis.py"
+      - "scripts/validate_market_analysis.py scripts/write_provenance.py"
       - "config/market_analysis.json"
       - ".github/workflows/build-market-analysis.yml"
       - "data/features/**"
@@ -55,7 +55,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/analysis/
+          git add data/analysis/ data/provenance/market_analysis.json
           if git diff --cached --quiet; then
             echo "No market analysis changes."
           else
