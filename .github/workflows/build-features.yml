@@ -60,3 +60,5 @@ jobs:
             git rebase origin/main
             git push
           fi
+
+# Provenance metadata is committed with validated feature outputs.
