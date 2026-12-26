@@ -1,6 +1,31 @@
 {
   "version": 1,
   "feature_definition_version": 1,
+  "configuration": {
+    "version": 1,
+    "trend": {
+      "minimum_valid_etfs": 30,
+      "strong_median_return_20d_gt": 0.0,
+      "strong_advancing_ratio_gte": 0.55,
+      "weak_median_return_20d_lt": 0.0,
+      "weak_advancing_ratio_lte": 0.45
+    },
+    "risk": {
+      "metric": "cross_sectional_median_volatility_20d",
+      "lookback_market_dates": 252,
+      "minimum_valid_history": 60,
+      "high_percentile_gte": 80.0,
+      "low_percentile_lte": 20.0
+    },
+    "correlation": {
+      "minimum_pairs": 30
+    },
+    "strength": {
+      "rank_change_lookback_observations": 5,
+      "top_quintile_persistence_market_dates": 20,
+      "top_quintile_fraction": 0.2
+    }
+  },
   "date_dimension": "Exact trading-date alignment; no forward fill.",
   "universe": {
     "name": "current_filtered_tracked_etf_universe",
@@ -16,15 +41,15 @@
   ],
   "trend": {
     "minimum_valid_etfs": 30,
-    "strong_median_return_20d_gt": 0,
+    "strong_median_return_20d_gt": 0.0,
     "strong_advancing_ratio_gte": 0.55,
-    "weak_median_return_20d_lt": 0,
+    "weak_median_return_20d_lt": 0.0,
     "weak_advancing_ratio_lte": 0.45
   },
   "strength": {
     "rank_change_5d": "rank 5 ETF trading observations earlier minus current rank; positive means rank improved",
-    "momentum_change_5d": "current return_20d minus return_20d five ETF trading observations earlier",
-    "top_quintile_persistence": "count of the latest 20 market dates where return_20d rank is in the top 20 percent of valid ETFs"
+    "momentum_change_5d": "current return_20d minus return_20d 5 ETF trading observations earlier",
+    "top_quintile_persistence": "count of the latest 20 market dates where return_20d rank is in the top 20% of valid ETFs"
   },
   "risk_return_relationship": {
     "metric": "same-date cross-sectional Pearson correlation between return_20d and volatility_20d",
