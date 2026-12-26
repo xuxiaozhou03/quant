@@ -200,16 +200,18 @@ def run_transaction(collector, *, data_dir: Path | None = None, output_dir: Path
         passed = exit_code == 0 and report.get("overall_status") == "passed"
         if passed:
             _validate_stage(stage_data)
+            collection_outputs = [
+                str(stage_data / "etf" / "list.json"),
+                str(stage_data / "klines"),
+            ]
+            if (stage_data / "valuation").is_dir():
+                collection_outputs.append(str(stage_data / "valuation"))
             write_record(
                 "collection",
                 stage_data / "provenance" / "collection.json",
                 [],
                 [],
-                [
-                    str(stage_data / "etf" / "list.json"),
-                    str(stage_data / "klines"),
-                    str(stage_data / "valuation"),
-                ],
+                collection_outputs,
             )
             _promote_directory(stage_data, data_dir, backup_dir)
             print("Collection transaction committed: all datasets validated and promoted.", flush=True)
