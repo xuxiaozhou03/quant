@@ -336,7 +336,7 @@
 
 ### 任务
 - [x] 整理统一配置、运行入口和任务依赖（config/pipeline.json、scripts/run_pipeline.py）。
-- [ ] 固化数据版本、参数、代码版本和实验结果之间的关联（阶段 provenance 已接入，等待完整研究链产物与 Pages 索引验收）。
+- [x] 固化数据版本、参数、代码版本和实验结果之间的关联（6 个研究阶段 provenance 已生成，记录 source commit、配置 SHA-256、输入/输出指纹和 workflow run；原始数据输入由 features provenance 绑定，collection.json 将在下一次成功采集时生成）。
 - [x] 完善 CI、测试、日志、失败恢复和结果归档（采集整批事务、失败回滚、pipeline run JSON 日志、56 项单元测试）。
 - [ ] 固化 GitHub Pages 的数据发布、部署和版本追溯流程（前端链接与 smoke test 已实现，等待含阶段 provenance 的线上版本验收）。
 - [x] 编写数据字典、研究方法、回测口径和使用说明（docs/data-dictionary.md、docs/research-workflow.md 及既有研究/回测文档）。
