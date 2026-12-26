@@ -212,7 +212,12 @@
         latestEtfs=rows(pair[0]);market=rows(pair[1]);indexValuations=rows(pair[2]);
         $("#version-chip").textContent="DATA "+String(manifest.data_version).slice(0,7);
         const provenancePath=manifest.datasets&&manifest.datasets.provenance_index;
-        if(provenancePath){const provenanceLink=$("#provenance-link");provenanceLink.href=new URL(provenancePath,root).href;provenanceLink.hidden=false;}
+        if(provenancePath){
+          const provenanceUrl=new URL(provenancePath,root).href;
+          const provenanceLink=$("#provenance-link"),footerLink=$("#provenance-footer-link");
+          provenanceLink.href=provenanceUrl;provenanceLink.hidden=false;
+          footerLink.href=provenanceUrl;footerLink.hidden=false;
+        }
         $("#data-status-text").textContent=manifest.universe.etf_count+" ETFs · "+date(manifest.latest_feature_date);
       }
       if(!parts.length){setNav("overview");renderOverview();}
