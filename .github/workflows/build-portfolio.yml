@@ -48,6 +48,8 @@ jobs:
         run: python scripts/run_portfolio_scenarios.py
       - name: Validate portfolio scenarios
         run: python scripts/validate_portfolio.py
+      - name: Record reproducibility metadata
+        run: python scripts/write_provenance.py --stage portfolio --output data/provenance/portfolio.json --config config/portfolio.json --config config/backtest.json --input data/backtests/momentum_top10_monthly_v1 --artifact data/portfolio --artifact data/backtests
       - name: Commit portfolio research outputs
         run: |
           git config user.name "github-actions[bot]"
