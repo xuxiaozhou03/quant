@@ -33,15 +33,16 @@
 **阶段 9：研究流程固化与项目交付**
 
 - 阶段状态：进行中
-- 当前执行任务：完成各研究阶段 provenance 产物生成，验收 Pages 版本追溯索引；随后编写最终项目报告并完成交付验收。
+- 当前执行任务：等待特征构建及剩余研究阶段的 provenance 提交，验收 Pages 实际版本追溯索引；随后编写最终项目报告并完成交付验收。
 - 前置阶段：阶段 1–8 已完成
 - 当前进展：
   - 已新增 config/pipeline.json 与 scripts/run_pipeline.py；默认只输出计划，显式 --execute 才运行，支持阶段范围、force、依赖输入检查、逐阶段超时和失败即停止；运行日志归档到 output/pipeline-runs/。
-  - 已新增 scripts/write_provenance.py；各研究工作流在结果提交前记录 source_commit/data_version、配置 SHA-256、输入/输出目录指纹和 GitHub Actions run 信息。采集事务成功后也生成 provenance。
+  - 已新增 scripts/write_provenance.py；各研究工作流在结果提交前记录 source_commit/data_version、配置 SHA-256、输入/输出目录指纹和 GitHub Actions run 信息。当前已生成 market_analysis、backtest、signal_research、robustness、portfolio 五个阶段 provenance；features 正在重跑并提交。
   - 修复采集流程的事务边界：所有数据写入隔离暂存目录；只有整批任务与最终校验通过才整体提升 data/。失败时不提交本轮成功数据，只更新失败状态；force 失败会把暂存成功任务重置为 pending。移除了中途 checkpoint commit，并禁止直接运行非事务 collector。
-  - 新增采集事务回滚/force 测试和 pipeline/provenance 测试；最新完整单元测试 56 项通过（run 51905698914）。
+  - 所有数据构建工作流的 Git push 增加 5 次 rebase/retry，处理并发 main 更新造成的 push race。
+  - 新增采集事务回滚/force 测试和 pipeline/provenance 测试；完整单元测试 56 项通过（run 51905698914），采集事务专项全套测试 55 项通过（run 51905252778）。
   - 新增 docs/research-workflow.md、docs/data-dictionary.md、docs/maintenance.md，并更新 README 与 AGENTS.md。
-  - 特征构建 run 51905377755 正在完成最终校验和 provenance 生成；随后会触发市场分析、回测、信号研究、稳健性、组合和 Pages 更新链。
+  - Pages 已改为监听数据工作流 workflow_run 完成事件；页面版本追溯链接已加入桌面 header 和移动 footer。Pages run 51905725692 build/deploy 成功，7 个路由、5 类交互、5 类边界场景通过，0 个页面 JS 异常和 0 个正常数据请求失败；含实际 provenance 索引的最终线上验收仍在执行。
 - 当前限制：各阶段 provenance 已接入，但完整阶段产物与线上索引仍在生成/验收中；尚未形成最终项目报告。
 
 ## 已完成阶段记录
