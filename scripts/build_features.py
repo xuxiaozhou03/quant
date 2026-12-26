@@ -243,7 +243,7 @@ def load_etf_list() -> list[dict[str, Any]]:
     return rows_from_compact(obj)
 
 
-def build(force: bool = False) -> dict[str, int]:
+def build() -> dict[str, int]:
     etfs = load_etf_list()
     records: dict[str, list[dict[str, Any]]] = {}
     index_codes: set[str] = set()
@@ -331,11 +331,9 @@ def build(force: bool = False) -> dict[str, int]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--force", action="store_true", help="Rebuild all feature histories (default also rebuilds for correctness).")
-    args = parser.parse_args()
+    argparse.ArgumentParser().parse_args()
     try:
-        result = build(force=args.force)
+        result = build()
         print(json.dumps({"status": "success", **result}, ensure_ascii=False))
         return 0
     except Exception as exc:
