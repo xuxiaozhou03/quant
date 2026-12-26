@@ -5,7 +5,7 @@
   const app = document.getElementById("app");
   const $ = (s) => document.querySelector(s);
   let manifest, latestEtfs = [], market = [], marketLeaders = [], indexValuations = [];
-  let state = { q: "", sort: "return_20d", dir: -1, page: 1, size: 50, category: "all", metric: "return_20d", marketDate: "" };
+  let state = { q: "", sort: "return_20d", dir: -1, page: 1, size: 500, category: "all", metric: "return_20d", marketDate: "" };
   let analysisStart = "", analysisEnd = "";
 
   const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -91,7 +91,7 @@
       '<div class="notice">历史排名与分类统计基于当前筛选 ETF 成员回算，不代表当时真实上市成分。'+(detail?"":"该历史日期暂无单只 ETF 横截面榜单数据。")+'</div>';
     $("#market-prev").addEventListener("click",()=>{state.marketDate=previous;renderOverview();});
     $("#market-next").addEventListener("click",()=>{state.marketDate=next;renderOverview();});
-    $("#market-date").addEventListener("change",e=>{if(dates.includes(e.target.value)){state.marketDate=e.target.value;renderOverview();}});
+    $("#market-date").addEventListener("change",e=>{const chosen=e.target.value;const resolved=dates.filter(d=>d<=chosen).pop()||dates[0]||"";state.marketDate=resolved;renderOverview();});
   }
 
   function renderEtfs() {
@@ -115,6 +115,8 @@
     $("#etf-sort").value=state.sort;
     $("#etf-sort").addEventListener("change",e=>{state.sort=e.target.value;state.page=1;renderEtfs();});
     $("#sort-dir").addEventListener("click",()=>{state.dir*=-1;renderEtfs();});
+    $("#page-size").value=String(state.size);
+    $("#page-size").addEventListener("change",e=>{state.size=Number(e.target.value);state.page=1;renderEtfs();});
     $("#prev").addEventListener("click",()=>{state.page--;renderEtfs();});
     $("#next").addEventListener("click",()=>{state.page++;renderEtfs();});
   }
