@@ -14,7 +14,7 @@
 | 5 | 回测框架与基准评估 | 已完成 | 月度 Top10 基线、成本模型、净值/交易数据、验证均完成 |
 | 6 | 稳健性与样本外验证 | 已完成 | 成本/参数/样本/状态/滚动窗口诊断完成，基线未通过 |
 | 7 | 组合构建与风险控制研究 | 进行中 | 当前阶段；阶段 5、6 已完成 |
-| 8 | Web 展示与 GitHub Pages | 待执行 | 新增静态前端展示阶段，不建设后端 |
+| 8 | Web 展示与 GitHub Pages | 进行中 | 静态前端、数据 manifest 和部署 workflow 已建；首次启用 Pages 需仓库设置权限 |
 | 9 | 研究流程固化与项目交付 | 待执行 | 汇总交付 |
 
 ## 当前阶段
@@ -22,12 +22,20 @@
 **阶段 7：组合构建与风险控制研究**
 
 - 阶段状态：进行中
-- 当前执行任务：定义组合权重、持仓/现金约束和组合风险度量
+- 当前执行任务：完成组合成本压力、换手上限和时间切分验证，并收尾阶段报告
 - 前置阶段：阶段 1–6 已完成
 - 当前进展：阶段 6 已完成稳健性诊断；月度 Top10 基线在样本外时间留出诊断期落后于基准，且回撤较大，不作为有效策略。阶段 7 仅研究组合层面的风险/权重机制，不把失败基线升级为实盘候选
-- 当前阻塞：无
+- 当前阻塞：GitHub Pages 尚未启用；仓库集成权限无法自动创建 Pages site，需要仓库管理员在 Settings → Pages 将 Source 设为 GitHub Actions。
 
 ## 已完成阶段记录
+
+### 阶段 8：Web 展示与 GitHub Pages（进行中）
+- 已创建纯静态前端 `web/index.html`、`web/styles.css`、`web/app.js`，包含市场总览、ETF 搜索/排序/分页、ETF 详情、市场分析和回测/组合展示。
+- 已创建 `scripts/build_web_data.py` 与 `scripts/validate_web_data.py`；manifest 和静态数据引用校验通过，442 只 ETF、13 组回测运行可被索引。
+- `node --check web/app.js` 已通过；GitHub Pages 部署 workflow 已创建。
+- 部署当前卡在首次 Pages site 创建：GitHub 集成返回 Resource not accessible by integration。需仓库管理员在 Settings → Pages 设置 Source = GitHub Actions，之后重新运行 Deploy GitHub Pages。
+- 详细方案：`docs/web-dashboard.md`。
+
 
 ### 计划审批
 - 用户于 2026-12-26 明确认可 TASK.md 中全部 9 个阶段、任务和验收标准。
