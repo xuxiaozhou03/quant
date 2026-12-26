@@ -6,6 +6,7 @@
   const $ = (s) => document.querySelector(s);
   let manifest, latestEtfs = [], market = [];
   let state = { q: "", sort: "return_20d", dir: -1, page: 1, size: 50 };
+  let analysisStart = "", analysisEnd = "";
 
   const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const number = v => v == null || !Number.isFinite(Number(v)) ? null : Number(v);
@@ -132,16 +133,22 @@
     updateCharts();
   }
   function renderAnalysis() {
-    const series=market.slice(-250), last=series[series.length-1]||{}, labels=series.map(x=>x.date), counts={};
+    if(!analysisEnd && market.length) analysisEnd=market[market.length-1].date;
+    if(!analysisStart && market.length) analysisStart=market[Math.max(0,market.length-250)].date;
+    const series=market.filter(x=>(!analysisStart||x.date>=analysisStart)&&(!analysisEnd||x.date<=analysisEnd)), last=series[series.length-1]||{}, labels=series.map(x=>x.date), counts={};
     series.forEach(x=>counts[x.market_state||"unknown"]=(counts[x.market_state||"unknown"]||0)+1);
     const states=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(x=>'<div class="state-item"><span>市场状态</span><strong>'+pill(x[0])+'</strong><small>'+x[1]+' 个交易日</small></div>').join("");
     const body=series.slice(-30).reverse().map(x=>'<tr><td>'+date(x.date)+'</td><td>'+pill(x.trend_state)+'</td><td>'+pill(x.risk_state)+'</td><td>'+pill(x.market_state)+'</td><td>'+p(x.return_1d_median)+'</td><td>'+p(x.return_20d_median)+'</td><td>'+pct(x.return_20d_advancing_ratio)+'</td><td>'+pct(x.volatility_20d_median)+'</td></tr>').join("");
     app.innerHTML=heading("市场分析","按交易日观察市场广度、横截面收益、波动和规则化状态变化。","最近日期<br><strong>"+date(last.date)+"</strong>")+
+      '<section class="card section-card" style="margin-bottom:15px"><div class="toolbar"><label class="section-note">开始日期 <input class="select-input" type="date" id="analysis-start" value="'+esc(analysisStart)+'"></label><label class="section-note">结束日期 <input class="select-input" type="date" id="analysis-end" value="'+esc(analysisEnd)+'"></label><button class="btn" id="analysis-reset">最近 250 日</button></div></section>'+
       '<div class="grid kpi-grid">'+kpi("20D 上涨比例",pct(last.return_20d_advancing_ratio),"当前市场广度")+kpi("20D 中位收益",pct(last.return_20d_median),"全市场横截面",cls(last.return_20d_median))+kpi("20D 波动中位数",pct(last.volatility_20d_median),"横截面风险")+kpi("60D 回撤中位数",pct(last.max_drawdown_60d_median),"横截面回撤")+'</div>'+
       '<div class="grid two-col"><section class="card section-card"><div class="section-head"><div class="section-title">20D 中位收益</div><span class="section-note">最近 250 个交易日</span></div>'+chart(series.map(x=>x.return_20d_median),labels,null,pct)+'</section><section class="card section-card"><div class="section-head"><div class="section-title">20D 上涨比例</div><span class="section-note">横截面上涨家数占比</span></div>'+chart(series.map(x=>x.return_20d_advancing_ratio),labels)+'</section></div>'+
       '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">市场状态分布</div><span class="section-note">最近 250 个交易日</span></div><div class="state-grid">'+states+'</div></section>'+
       '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">最近 30 个交易日</div><span class="section-note">按日期倒序</span></div>'+table(["日期","趋势","风险","综合状态","1D 中位收益","20D 中位收益","20D 上涨比例","20D 波动中位数"],body,900)+'</section>'+
       '<div class="notice">状态标签是描述性规则结果，不是预测；完整判定依据见 data/analysis/market/daily.json。</div>';
+    $("#analysis-start").addEventListener("change",e=>{analysisStart=e.target.value;renderAnalysis();});
+    $("#analysis-end").addEventListener("change",e=>{analysisEnd=e.target.value;renderAnalysis();});
+    $("#analysis-reset").addEventListener("click",()=>{analysisEnd=market[market.length-1].date;analysisStart=market[Math.max(0,market.length-250)].date;renderAnalysis();});
   }
   async function renderBacktests() {
     const runs=manifest.backtests.slice().sort((a,b)=>String(b.end_date).localeCompare(String(a.end_date)));
