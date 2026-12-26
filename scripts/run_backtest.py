@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from bisect import bisect_right
 import statistics
 import sys
 from pathlib import Path
@@ -54,6 +55,8 @@ def build_signal_schedule(
     holdings_count: int,
     signal_field: str = "return_20d_rank",
     lower_rank_is_stronger: bool = True,
+    feature_dates_by_code: dict[str, list[str]] | None = None,
+    minimum_history_observations: int = 0,
 ) -> tuple[dict[str, tuple[str, list[str]]], str]:
     positions = {day: i for i, day in enumerate(market_dates)}
     schedule: dict[str, tuple[str, list[str]]] = {}
@@ -62,6 +65,10 @@ def build_signal_schedule(
         candidates = []
         for etf in etfs:
             code = str(etf["code"])
+            if minimum_history_observations > 0:
+                history_dates = (feature_dates_by_code or {}).get(code, [])
+                if bisect_right(history_dates, signal_date) < minimum_history_observations:
+                    continue
             row = features_by_code.get(code, {}).get(signal_date)
             rank = finite(row.get(signal_field)) if row else None
             if rank is not None:
@@ -117,6 +124,7 @@ def run_backtest(
 
     _, etfs = read_compact(DATA / "etf" / "list.json")
     features_by_code: dict[str, dict[str, dict[str, Any]]] = {}
+    feature_dates_by_code: dict[str, list[str]] = {}
     klines_by_code: dict[str, dict[str, dict[str, Any]]] = {}
     market_date_set: set[str] = set()
     for etf in etfs:
@@ -128,6 +136,7 @@ def run_backtest(
         _, feature_rows = read_compact(feature_path)
         _, kline_rows = read_compact(kline_path)
         features_by_code[code] = {row["date"]: row for row in feature_rows}
+        feature_dates_by_code[code] = sorted(features_by_code[code])
         klines_by_code[code] = {row["date"]: row for row in kline_rows}
         market_date_set.update(klines_by_code[code])
     market_dates = sorted(market_date_set)
@@ -138,6 +147,8 @@ def run_backtest(
         etfs, features_by_code, market_dates, holdings_count,
         signal_field=strategy["signal_field"],
         lower_rank_is_stronger=bool(strategy["lower_rank_is_stronger"]),
+        feature_dates_by_code=feature_dates_by_code,
+        minimum_history_observations=int(config.get("universe", {}).get("minimum_history_observations", 0)),
     )
     if start_signal_date_override is not None:
         if start_signal_date_override not in market_dates:
@@ -375,6 +386,7 @@ def run_backtest(
     universe = {
         "etf_count": len(etfs),
         "membership_mode": "current_filtered_universe_not_point_in_time",
+        "minimum_history_observations": int(config.get("universe", {}).get("minimum_history_observations", 0)),
     }
     if write_detail:
         out_dir.mkdir(parents=True, exist_ok=True)
