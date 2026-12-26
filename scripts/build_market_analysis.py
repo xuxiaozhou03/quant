@@ -216,42 +216,42 @@ def market_daily_rows(
         rows.append(row)
 
     # Risk percentile is based on up to 252 available market dates, including today.
-    historical_medians: list[float] = []
+    history_values: list[float | None] = []
     for row in rows:
         current = finite(row.get("volatility_20d_median"))
+        window = (history_values + [current])[-RISK_LOOKBACK:]
+        valid_window = [value for value in window if value is not None]
         if current is None:
             row["risk_state"] = "insufficient"
             row["risk_reason"] = "当日横截面20日波动率中位数缺失"
             row["market_state"] = "insufficient"
+        elif len(valid_window) < MIN_RISK_HISTORY:
+            row["risk_state"] = "insufficient"
+            row["risk_reason"] = (
+                f"过去最多{RISK_LOOKBACK}个市场日期中有效波动率样本 {len(valid_window)}，"
+                f"至少需要 {MIN_RISK_HISTORY}"
+            )
+            row["volatility_20d_median_percentile"] = None
+            row["market_state"] = "insufficient"
         else:
-            window = (historical_medians + [current])[-RISK_LOOKBACK:]
-            if len(window) < MIN_RISK_HISTORY:
-                row["risk_state"] = "insufficient"
-                row["risk_reason"] = (
-                    f"有效历史市场日期 {len(window)}，至少需要 {MIN_RISK_HISTORY}"
-                )
-                row["volatility_20d_median_percentile"] = None
+            percentile = sum(value <= current for value in valid_window) / len(valid_window) * 100
+            row["volatility_20d_median_percentile"] = percentile
+            if percentile >= RISK_HIGH_PERCENTILE:
+                row["risk_state"] = "high"
+            elif percentile <= RISK_LOW_PERCENTILE:
+                row["risk_state"] = "low"
+            else:
+                row["risk_state"] = "normal"
+            row["risk_reason"] = (
+                f"横截面20日年化波动率中位数 {current:.6f}，"
+                f"过去最多{RISK_LOOKBACK}个市场日期中有效样本经验分位 {percentile:.2f}%"
+            )
+            trend_state = row["trend_state"]
+            if trend_state == "insufficient":
                 row["market_state"] = "insufficient"
             else:
-                percentile = sum(value <= current for value in window) / len(window) * 100
-                row["volatility_20d_median_percentile"] = percentile
-                if percentile >= RISK_HIGH_PERCENTILE:
-                    row["risk_state"] = "high"
-                elif percentile <= RISK_LOW_PERCENTILE:
-                    row["risk_state"] = "low"
-                else:
-                    row["risk_state"] = "normal"
-                row["risk_reason"] = (
-                    f"横截面20日年化波动率中位数 {current:.6f}，"
-                    f"过去最多{RISK_LOOKBACK}个有效市场日期经验分位 {percentile:.2f}%"
-                )
-                trend_state = row["trend_state"]
-                if trend_state == "insufficient":
-                    row["market_state"] = "insufficient"
-                else:
-                    row["market_state"] = f"{trend_state}_{row['risk_state']}_risk"
-        if current is not None:
-            historical_medians.append(current)
+                row["market_state"] = f"{trend_state}_{row['risk_state']}_risk"
+        history_values.append(current)
 
     return fields, [[row.get(field) for field in fields] for row in rows]
 
