@@ -141,7 +141,7 @@ def _promote_directory(stage_data: Path, data_dir: Path, backup_dir: Path) -> No
             os.replace(backup_dir, data_dir)
         raise
     if backup_dir.exists():
-        shutil.rmtree(backup_dir)
+        shutil.rmtree(backup_dir, ignore_errors=True)
 
 
 def run_transaction(collector, *, data_dir: Path | None = None, output_dir: Path | None = None) -> int:
