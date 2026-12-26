@@ -79,6 +79,9 @@ try {
   await waitHeading("市场总览");
   assert.ok(await page.locator(".mobile-nav").isVisible(), "mobile navigation should be visible");
   assert.ok(!(await page.locator(".sidebar").isVisible()), "desktop sidebar should be hidden on mobile");
+  if (manifest.datasets.provenance_index) {
+    assert.ok(await page.locator("#provenance-footer-link").isVisible(), "mobile footer should expose provenance link");
+  }
   const dimensions = await page.evaluate(() => ({
     client: document.documentElement.clientWidth,
     scroll: document.documentElement.scrollWidth
