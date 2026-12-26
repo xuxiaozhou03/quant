@@ -80,6 +80,20 @@ def distribution(values: list[float]) -> dict[str, float | None]:
     }
 
 
+def correlation(pairs: list[tuple[float, float]]) -> float | None:
+    if len(pairs) < MIN_TREND_SAMPLE:
+        return None
+    left = [pair[0] for pair in pairs]
+    right = [pair[1] for pair in pairs]
+    mean_left = statistics.fmean(left)
+    mean_right = statistics.fmean(right)
+    covariance = sum((x - mean_left) * (y - mean_right) for x, y in pairs)
+    variance_left = sum((x - mean_left) ** 2 for x in left)
+    variance_right = sum((y - mean_right) ** 2 for y in right)
+    denominator = math.sqrt(variance_left * variance_right)
+    return covariance / denominator if denominator else None
+
+
 def breadth(values: list[float]) -> dict[str, int | float | None]:
     valid = len(values)
     advancing = sum(value > 0 for value in values)
@@ -131,7 +145,8 @@ def market_daily_rows(
     ):
         fields.extend([f"{prefix}_count", f"{prefix}_median", f"{prefix}_p75", f"{prefix}_p90"])
     fields.extend([
-        "amount_ma_20d_total", "trend_state", "risk_state", "market_state",
+        "amount_ma_20d_total", "return_20d_volatility_20d_pair_count",
+        "return_20d_volatility_20d_correlation", "trend_state", "risk_state", "market_state",
         "trend_sample_count", "risk_sample_count", "volatility_20d_median_percentile",
         "trend_reason", "risk_reason",
     ])
@@ -156,6 +171,14 @@ def market_daily_rows(
             row[f"{prefix}_p90"] = quantile(values, 0.9)
         amount_values = [v for item in cross if (v := finite(item.get("amount_ma_20d"))) is not None]
         row["amount_ma_20d_total"] = sum(amount_values) if amount_values else None
+        return_risk_pairs = [
+            (ret, vol)
+            for item in cross
+            if (ret := finite(item.get("return_20d"))) is not None
+            and (vol := finite(item.get("volatility_20d"))) is not None
+        ]
+        row["return_20d_volatility_20d_pair_count"] = len(return_risk_pairs)
+        row["return_20d_volatility_20d_correlation"] = correlation(return_risk_pairs)
 
         trend_values = [v for item in cross if (v := finite(item.get("return_20d"))) is not None]
         trend_breadth = row.get("return_20d_advancing_ratio")
@@ -242,8 +265,17 @@ def latest_etf_panel(
         raise ValueError("no ETF feature dates available")
     latest_date = max(all_dates)
     metadata = {str(item["code"]): item for item in etfs}
+    dates = sorted({row["date"] for rows in feature_sets.values() for row in rows})
+    recent_dates = dates[-20:]
+    by_date: dict[str, list[dict[str, Any]]] = daily_cross_sections(feature_sets)
+    valid_return20_count = {
+        day: sum(finite(item.get("return_20d")) is not None for item in items)
+        for day, items in by_date.items()
+    }
     panel_fields = [
         "code", "name", "index_name", "index_code", "scale", "feature_date",
+        "return_20d_rank_change_5d", "return_20d_momentum_change_5d",
+        "return_20d_top_quintile_days_20d",
         *[f"return_{n}d" for n in (1, 5, 20, 60, 120, 250)],
         *[f"return_{n}d_rank" for n in (1, 5, 20, 60, 120, 250)],
         *[f"volatility_{n}d" for n in (20, 60, 250)],
@@ -261,6 +293,25 @@ def latest_etf_panel(
         feature = by_day.get(latest_date)
         if feature is None:
             continue
+        history = feature_sets[code]
+        previous = history[-6] if len(history) >= 6 else None
+        current_rank = finite(feature.get("return_20d_rank"))
+        previous_rank = finite(previous.get("return_20d_rank")) if previous else None
+        current_momentum = finite(feature.get("return_20d"))
+        previous_momentum = finite(previous.get("return_20d")) if previous else None
+        rank_change = previous_rank - current_rank if previous_rank is not None and current_rank is not None else None
+        momentum_change = (
+            current_momentum - previous_momentum
+            if current_momentum is not None and previous_momentum is not None else None
+        )
+        top_quintile_days = 0
+        recent_by_day = {item["date"]: item for item in history}
+        for recent_day in recent_dates:
+            recent_feature = recent_by_day.get(recent_day)
+            sample_count = valid_return20_count.get(recent_day, 0)
+            rank = finite(recent_feature.get("return_20d_rank")) if recent_feature else None
+            if rank is not None and sample_count and rank <= math.ceil(sample_count * 0.2):
+                top_quintile_days += 1
         meta = metadata[code]
         row = {
             "code": code,
@@ -269,6 +320,9 @@ def latest_etf_panel(
             "index_code": meta.get("index_code"),
             "scale": finite(meta.get("scale")),
             "feature_date": latest_date,
+            "return_20d_rank_change_5d": rank_change,
+            "return_20d_momentum_change_5d": momentum_change,
+            "return_20d_top_quintile_days_20d": top_quintile_days,
             **feature,
         }
         output.append([row.get(field) for field in panel_fields])
@@ -334,6 +388,16 @@ def build() -> dict[str, int | str]:
             "strong_advancing_ratio_gte": STRONG_BREADTH,
             "weak_median_return_20d_lt": 0,
             "weak_advancing_ratio_lte": WEAK_BREADTH,
+        },
+        "strength": {
+            "rank_change_5d": "rank 5 ETF trading observations earlier minus current rank; positive means rank improved",
+            "momentum_change_5d": "current return_20d minus return_20d five ETF trading observations earlier",
+            "top_quintile_persistence": "count of the latest 20 market dates where return_20d rank is in the top 20 percent of valid ETFs",
+        },
+        "risk_return_relationship": {
+            "metric": "same-date cross-sectional Pearson correlation between return_20d and volatility_20d",
+            "minimum_pairs": MIN_TREND_SAMPLE,
+            "interpretation": "descriptive association, not causation or forecast",
         },
         "risk": {
             "metric": "cross-sectional median of annualized volatility_20d",
