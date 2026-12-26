@@ -86,6 +86,8 @@ def main():
             valid = []
             for item in day_rows:
                 value = finite(item["row"][item["ix"].get(feature, -1)]) if feature in item["ix"] else None
+                if value is not None:
+                    value = round(value, 8)
                 stored = item["row"][item["ix"][rank_field]]
                 if value is None:
                     metric_stats[rank_field]["nulls"] += 1
