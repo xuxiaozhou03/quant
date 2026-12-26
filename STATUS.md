@@ -19,7 +19,7 @@
 
 ## 当前阶段
 
-<badge color="success">已完成</badge> **项目全部 9 个阶段已完成。**
+**项目全部 9 个阶段已完成。**
 
 - 最终交付报告：docs/project-final-report.md
 - 在线面板：https://xuxiaozhou03.github.io/quant/
