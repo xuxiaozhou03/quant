@@ -47,7 +47,6 @@ button, input, select { font: inherit; }
 .version-link:hover { text-decoration: underline; }
 #provenance-footer-link { color: var(--accent); text-decoration: none; font-size: 11px; }
 #provenance-footer-link:hover { text-decoration: underline; }
-@media (min-width: 761px) { #provenance-footer-link { display: none !important; } }
 .mobile-brand { display: none; align-items: center; gap: 9px; }
 .mobile-nav { display: none; }
 .mobile-brand .brand-mark { width: 28px; height: 28px; font-size: 16px; }
