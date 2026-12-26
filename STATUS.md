@@ -23,8 +23,10 @@
 
 - 阶段状态：进行中
 - 计划任务：详见 `TASK.md`
-- 当前执行任务：建立研究假设清单与信号时间口径
-- 当前进展：阶段 3 已完成，进入策略研究定义阶段
+- 当前执行任务：候选信号的前瞻收益研究与基线比较
+- 已完成定义：`docs/strategy-research.md`、`research/hypotheses.json`（7 个候选假设、4 个基线）、`schemas/research-hypotheses.schema.json`
+- 时间口径：T 日收盘后生成信号，最早 T+1 开盘；前瞻收益为 `close[i+h] / open[i+1] - 1`；估值预测变量至少滞后 1 个 ETF 交易观察
+- 验证：`Test strategy research` #1 成功；假设清单校验、单元测试通过
 - 当前阻塞：无
 
 ## 已完成阶段记录
