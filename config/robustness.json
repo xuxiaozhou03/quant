@@ -39,9 +39,16 @@
         "commission_rate_per_side": 0.0005,
         "slippage_rate_per_side": 0.001
       }
-    }
+    },
+    "minimum_history_observations": [
+      0,
+      252,
+      756
+    ]
   },
   "annualization_days": 252,
   "minimum_valid_daily_observations": 60,
-  "market_state_grouping": "date_level_market_state_from_data_analysis_market_daily"
+  "market_state_grouping": "date_level_market_state_from_data_analysis_market_daily",
+  "rolling_window_days": 756,
+  "rolling_step_days": 63
 }
