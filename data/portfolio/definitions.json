@@ -4,6 +4,24 @@
   "common_start_date": "2010-07-30",
   "scenario_count": 12,
   "correlation_rebalance_observations": 2352,
+  "period_rows": 36,
+  "period_splits": [
+    {
+      "id": "in_sample",
+      "start": "2010-07-30",
+      "end": "2018-12-31"
+    },
+    {
+      "id": "validation",
+      "start": "2019-01-01",
+      "end": "2022-12-31"
+    },
+    {
+      "id": "out_of_sample",
+      "start": "2023-01-01",
+      "end": "2026-12-25"
+    }
+  ],
   "correlation_lookback_observations": 60,
   "portfolio_config": {
     "version": 1,
