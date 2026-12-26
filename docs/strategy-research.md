@@ -110,3 +110,15 @@ A promising exploratory result is only a candidate for later validation. It is n
 - Schema: schemas/research-hypotheses.schema.json.
 - Every experiment result added later must record hypothesis ID, code version, data/feature version, configuration, date range, signal timestamp, execution convention, benchmark and metrics.
 - Preserve failed and inconclusive experiments; do not retain only favorable results.
+
+## 8. Exploratory signal-study outputs
+
+The first screening pipeline writes:
+- `data/research/signal_study/summary.json`: daily cross-sectional rank IC, top/bottom quintile returns, same-date market baseline and equal-date-weighted summary for the registered continuous predictors.
+- `data/research/signal_study/market_states.json`: momentum top-quintile results grouped by the date-T market-state label.
+- `data/research/signal_study/risk_filters.json`: risk filters applied only inside the date-T momentum top quintile, compared with the unfiltered momentum group and same-date market baseline.
+- `data/research/signal_study/definitions.json`: execution/label definition, sample rules, configuration and limitations.
+
+Daily cross-sections require at least 30 valid predictor/forward-label pairs. Top and bottom groups use 20% of the valid same-date cross-section, with deterministic ETF-code tie breaking. Summary metrics average valid dates equally rather than allowing larger cross-sections to dominate. Spearman rank IC is computed from average ranks for ties.
+
+These are exploratory predictive associations only. They do not model costs, slippage, executable fills, portfolio weights, turnover constraints or capital limits. They must not be described as backtest performance or validated strategy results.
