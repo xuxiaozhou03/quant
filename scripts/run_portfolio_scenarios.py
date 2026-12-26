@@ -102,7 +102,8 @@ def run_portfolio_scenarios() -> dict[str, Any]:
     common_start_date = base_daily[0]["date"]
     returns, dates_by_code = load_return_series()
     scenario_fields = [
-        "scenario_id", "weighting", "risk_measure", "volatility_target_annualized", "drawdown_guard", "holdings_count",
+        "scenario_id", "weighting", "risk_measure", "volatility_target_annualized", "drawdown_guard",
+        "cost_profile", "commission_rate_per_side", "slippage_rate_per_side", "max_turnover_per_rebalance", "holdings_count",
         "max_position_weight", "total_return", "annualized_return", "annualized_volatility",
         "sharpe", "max_drawdown", "benchmark_total_return", "excess_total_return",
         "total_turnover", "total_trades", "total_cost", "average_gross_exposure",
@@ -112,6 +113,8 @@ def run_portfolio_scenarios() -> dict[str, Any]:
     scenario_rows = []
     correlation_fields = ["scenario_id", "date", "holding_count", "valid_pair_count", "average_pairwise_correlation"]
     correlation_rows = []
+    period_fields = ["scenario_id", "period", "start", "end", "valid_days", "total_return", "annualized_return", "annualized_volatility", "sharpe", "max_drawdown", "benchmark_total_return", "excess_total_return"]
+    period_rows = []
     for scenario in portfolio["scenarios"]:
         config = json.loads(json.dumps(base_config))
         strategy = config["strategy"]
@@ -123,6 +126,10 @@ def run_portfolio_scenarios() -> dict[str, Any]:
         strategy["volatility_target_annualized"] = scenario.get("volatility_target_annualized")
         strategy["risk_lookback_observations"] = int(portfolio["evaluation"]["correlation_lookback_observations"])
         strategy["max_position_weight"] = float(portfolio["max_position_weight"])
+        strategy["max_turnover_per_rebalance"] = scenario.get("max_turnover_per_rebalance")
+        cost_profile = scenario.get("cost_profile", "base")
+        config["costs"]["commission_rate_per_side"] = float(portfolio["cost_profiles"][cost_profile]["commission_rate_per_side"])
+        config["costs"]["slippage_rate_per_side"] = float(portfolio["cost_profiles"][cost_profile]["slippage_rate_per_side"])
         risk_rules = scenario.get("drawdown_guard", [])
         config["risk_controls"] = {
             "enabled": bool(risk_rules),
@@ -136,6 +143,28 @@ def run_portfolio_scenarios() -> dict[str, Any]:
         )
         _, holdings = read_compact(DATA / "backtests" / scenario["id"] / "holdings.json")
         _, trades = read_compact(DATA / "backtests" / scenario["id"] / "trades.json")
+        _, daily_rows = read_compact(DATA / "backtests" / scenario["id"] / "daily.json")
+        for split in portfolio["splits"]:
+            selected = [row for row in daily_rows if split["start"] <= row["date"] <= split["end"]]
+            period_returns = [float(row["daily_return"]) for row in selected]
+            benchmark_returns = [float(row["benchmark_daily_return"]) for row in selected]
+            total = math.prod(1 + value for value in period_returns) - 1 if period_returns else None
+            benchmark_total = math.prod(1 + value for value in benchmark_returns) - 1 if benchmark_returns else None
+            daily_std = statistics.stdev(period_returns) if len(period_returns) >= 2 else None
+            annualized = (1 + total) ** (252 / len(period_returns)) - 1 if total is not None and total > -1 else None
+            annualized_vol = daily_std * math.sqrt(252) if daily_std is not None else None
+            sharpe = statistics.fmean(period_returns) / daily_std * math.sqrt(252) if daily_std and daily_std > 0 else None
+            nav = peak = 1.0
+            max_dd = 0.0
+            for value in period_returns:
+                nav *= 1 + value
+                peak = max(peak, nav)
+                max_dd = min(max_dd, nav / peak - 1)
+            period_rows.append([
+                scenario["id"], split["id"], split["start"], split["end"], len(period_returns),
+                total, annualized, annualized_vol, sharpe, max_dd if period_returns else None,
+                benchmark_total, total - benchmark_total if total is not None and benchmark_total is not None else None,
+            ])
         holdings_by_date: dict[str, list[dict[str, Any]]] = {}
         for holding in holdings:
             holdings_by_date.setdefault(holding["date"], []).append(holding)
@@ -156,7 +185,9 @@ def run_portfolio_scenarios() -> dict[str, Any]:
         ]) if scenario_correlations else 0.0
         scenario_rows.append([
             scenario["id"], scenario["weighting"], scenario.get("risk_measure"),
-            scenario.get("volatility_target_annualized"), 1 if risk_rules else 0, strategy["holdings_count"],
+            scenario.get("volatility_target_annualized"), 1 if risk_rules else 0, cost_profile,
+            config["costs"]["commission_rate_per_side"], config["costs"]["slippage_rate_per_side"],
+            strategy.get("max_turnover_per_rebalance"), strategy["holdings_count"],
             strategy["max_position_weight"], result["total_return"], result["annualized_return"],
             result["annualized_volatility"], result["sharpe"], result["max_drawdown"],
             result["benchmark_total_return"], result["excess_total_return"],
@@ -169,12 +200,15 @@ def run_portfolio_scenarios() -> dict[str, Any]:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     compact(OUTPUT / "scenarios.json", "portfolio_scenarios", scenario_fields, scenario_rows)
     compact(OUTPUT / "correlations.json", "portfolio_correlations", correlation_fields, correlation_rows)
+    compact(OUTPUT / "periods.json", "portfolio_periods", period_fields, period_rows)
     definitions = {
         "version": 1,
         "status": "exploratory_portfolio_overlay_not_strategy_validation",
         "common_start_date": common_start_date,
         "scenario_count": len(scenario_rows),
         "correlation_rebalance_observations": len(correlation_rows),
+        "period_rows": len(period_rows),
+        "period_splits": portfolio["splits"],
         "correlation_lookback_observations": portfolio["evaluation"]["correlation_lookback_observations"],
         "portfolio_config": portfolio,
         "limitations": [
@@ -188,7 +222,7 @@ def run_portfolio_scenarios() -> dict[str, Any]:
         ],
     }
     (OUTPUT / "definitions.json").write_text(json.dumps(definitions, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return {"scenarios": len(scenario_rows), "correlation_observations": len(correlation_rows)}
+    return {"scenarios": len(scenario_rows), "correlation_observations": len(correlation_rows), "period_rows": len(period_rows)}
 
 
 if __name__ == "__main__":
