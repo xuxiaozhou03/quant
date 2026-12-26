@@ -1,0 +1,66 @@
+name: Build backtest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/run_backtest.py"
+      - "scripts/validate_backtest.py"
+      - "tests/test_backtest.py"
+      - "config/backtest.json"
+      - "data/etf/list.json"
+      - "data/features/etf/**"
+      - "data/klines/**"
+      - ".github/workflows/build-backtest.yml"
+  workflow_run:
+    workflows: ["Build ETF features"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backtest-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/run_backtest.py scripts/validate_backtest.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Run baseline backtest
+        run: python scripts/run_backtest.py
+      - name: Validate backtest outputs
+        run: python scripts/validate_backtest.py
+      - name: Commit backtest results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/backtests/
+          if git diff --cached --quiet; then
+            echo "No backtest result changes."
+          else
+            git commit -m "backtest: update monthly momentum baseline"
+            git fetch origin main
+            git rebase origin/main
+            git push
+          fi
