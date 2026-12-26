@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "status": "research_candidates_not_validated",
+  "signal_timestamp": "Features dated T are available after close T; earliest reference execution is next available ETF observation open.",
+  "forward_return_definition": "close[i+h] / open[i+1] - 1, where i+1 is the next available ETF trading observation and h is 1, 5, 20, or 60 subsequent observations.",
+  "valuation_lag_observations": 1,
+  "horizons": [
+    1,
+    5,
+    20,
+    60
+  ],
+  "baselines": [
+    {
+      "id": "B01",
+      "name": "tracked_universe_equal_weight",
+      "definition": "Equal-weight forward return of all tracked ETFs with valid labels on the same date."
+    },
+    {
+      "id": "B02",
+      "name": "tracked_universe_median",
+      "definition": "Median forward return of the same valid tracked ETF cross-section."
+    },
+    {
+      "id": "B03",
+      "name": "momentum_top_quintile",
+      "definition": "Equal-weight forward return of the top 20% of valid ETFs by date-T return_20d_rank."
+    },
+    {
+      "id": "B04",
+      "name": "momentum_bottom_quintile",
+      "definition": "Equal-weight forward return of the bottom 20% of valid ETFs by date-T return_20d_rank; descriptive control, not an assumed executable short."
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H01",
+      "name": "横截面中期动量",
+      "category": "momentum",
+      "predictors": [
+        "return_20d_rank",
+        "return_60d_rank"
+      ],
+      "lag_observations": 0,
+      "expected_direction": "20日/60日收益排名靠前的 ETF，其未来 5/20/60 日收益高于市场基准和排名靠后组。",
+      "rationale": "相对强势可能在短中期延续。",
+      "targets": [
+        1,
+        5,
+        20,
+        60
+      ],
+      "baseline_ids": [
+        "B01",
+        "B02",
+        "B03",
+        "B04"
+      ],
+      "primary_metrics": [
+        "mean_forward_return",
+        "median_forward_return",
+        "top_bottom_spread"
+      ],
+      "minimum_valid_etfs_per_date": 30,
+      "support_criteria": "多个相邻持有期的 top group 相对同日市场基准保持正向超额，且 top-bottom spread 方向一致。",
+      "reject_criteria": "优势仅出现在单一孤立期限、少数日期或少量 ETF，或计入交易成本后方向消失。",
+      "caveats": [
+        "当前 universe 历史成员偏差",
+        "同日排名只在收盘后可用，必须从下一可交易开盘开始计算"
+      ]
+    },
+    {
+      "id": "H02",
+      "name": "动量排名持续性",
+      "category": "momentum_persistence",
+      "predictors": [
+        "return_20d_top_quintile_days_20d"
+      ],
+      "lag_observations": 0,
+      "expected_direction": "过去 20 个市场日期中处于 20 日收益前 20% 的次数越多，未来收益越高。",
+      "rationale": "持续相对强势可能比单日排名更稳定。",
+      "targets": [
+        5,
+        20,
+        60
+      ],
+      "baseline_ids": [
+        "B01",
+        "B02",
+        "B03"
+      ],
+      "primary_metrics": [
+        "mean_forward_return",
+        "median_forward_return",
+        "rank_ic"
+      ],
+      "minimum_valid_etfs_per_date": 30,
+      "support_criteria": "持续性分组与未来收益呈稳定单调关系，且覆盖率足够。",
+      "reject_criteria": "分组关系不单调、样本覆盖不足或结果被极少数 ETF/日期主导。",
+      "caveats": [
+        "持续性是历史窗口统计，不是未来持续性的保证"
+      ]
+    },
+    {
+      "id": "H03",
+      "name": "动量排名改善",
+      "category": "momentum_change",
+      "predictors": [
+        "return_20d_rank_change_5d",
+        "return_20d_momentum_change_5d"
+      ],
+      "lag_observations": 0,
+      "expected_direction": "过去五个 ETF 交易观察中排名改善的 ETF，未来 5/20 日收益相对更高。",
+      "rationale": "排名变化可能比静态排名更早反映相对强弱变化。",
+      "targets": [
+        5,
+        20
+      ],
+      "baseline_ids": [
+        "B01",
+        "B02",
+        "B03"
+      ],
+      "primary_metrics": [
+        "mean_forward_return",
+        "rank_ic",
+        "top_bottom_spread"
+      ],
+      "minimum_valid_etfs_per_date": 30,
+      "support_criteria": "排名改善幅度与未来收益有稳定正向关系，且不是单纯由当期收益机械解释。",
+      "reject_criteria": "排名变化无增量信息，或控制当前收益排名后关系消失。",
+      "caveats": [
+        "排名变化与当前收益存在相关性，需做条件分组或增量检验"
+      ]
+    },
+    {
+      "id": "H04",
+      "name": "短期极端收益反转",
+      "category": "reversal",
+      "predictors": [
+        "return_1d_rank",
+        "return_1d"
+      ],
+      "lag_observations": 0,
+      "expected_direction": "当日横截面极端下跌组的未来 1/5 日收益可能出现反转；极端上涨组可能出现回吐。",
+      "rationale": "短期价格冲击和流动性压力可能产生短期反转。",
+      "targets": [
+        1,
+        5
+      ],
+      "baseline_ids": [
+        "B01",
+        "B02",
+        "B03",
+        "B04"
+      ],
+      "primary_metrics": [
+        "mean_forward_return",
+        "median_forward_return",
+        "top_bottom_spread"
+      ],
+      "minimum_valid_etfs_per_date": 30,
+      "support_criteria": "极端组相对市场基准在预设短期限内呈现方向一致的反转。",
+      "reject_criteria": "反转只在同期或不可执行价格成立，或交易摩擦后消失。",
+      "caveats": [
+        "隔夜跳空、买卖价差、停牌及涨跌停会影响可执行性"
+      ]
+    },
+    {
+      "id": "H05",
+      "name": "市场状态对动量的条件影响",
+      "category": "regime_conditioning",
+      "predictors": [
+        "trend_state",
+        "risk_state",
+        "return_20d_advancing_ratio",
+        "volatility_20d_median_percentile"
+      ],
+      "lag_observations": 0,
+      "expected_direction": "动量分组的未来收益与风险特征可能因市场趋势/风险状态而异。",
+      "rationale": "市场广度和波动状态可能影响横截面信号的有效环境。",
+      "targets": [
+        5,
+        20,
+        60
+      ],
+      "baseline_ids": [
+        "B01",
+        "B02",
+        "B03"
+      ],
+      "primary_metrics": [
+        "mean_forward_return",
+        "median_forward_return",
+        "hit_ratio",
+        "top_bottom_spread"
+      ],
+      "minimum_valid_etfs_per_date": 30,
+      "support_criteria": "状态间差异具有足够样本覆盖，且相邻时期方向不完全相反。",
+      "reject_criteria": "差异由少量状态样本或单一极端行情驱动。",
+      "caveats": [
+        "市场状态是描述性标签，不是预测变量的因果证明"
+      ]
+    },
+    {
+      "id": "H06",
+      "name": "历史风险特征作为动量风险过滤",
+      "category": "risk_filter",
+      "predictors": [
+        "volatility_20d",
+        "downside_volatility_20d",
+        "max_drawdown_60d"
+      ],
+      "lag_observations": 0,
+      "expected_direction": "在动量候选组内排除高波动/深回撤标的，可能降低未来收益分布的左尾或回撤。",
+      "rationale": "历史实现风险可能帮助控制组合尾部暴露。",
+      "targets": [
+        5,
+        20,
+        60
+      ],
+      "baseline_ids": [
+        "B01",
+        "B03"
+      ],
+      "primary_metrics": [
+        "p10_forward_return",
+        "median_forward_return",
+        "hit_ratio",
+        "forward_return_dispersion"
+      ],
+      "minimum_valid_etfs_per_date": 30,
+      "support_criteria": "风险过滤在多个期限降低左尾风险，且收益损失与风险改善相称。",
+      "reject_criteria": "风险过滤未改善左尾/波动，或仅通过大幅减少有效样本得到表面改善。",
+      "caveats": [
+        "历史波动率不等于未来风险",
+        "后续正式组合评估需计入换手与交易成本"
+      ]
+    },
+    {
+      "id": "H07",
+      "name": "跟踪指数估值对动量的条件作用",
+      "category": "valuation_conditioning",
+      "predictors": [
+        "pe_percentile",
+        "pb_percentile",
+        "ps_percentile",
+        "pe_change_20d",
+        "pb_change_20d",
+        "ps_change_20d"
+      ],
+      "lag_observations": 1,
+      "expected_direction": "滞后估值分位/变化可能改变动量信号的未来收益分布，但方向不预设为必然负相关。",
+      "rationale": "估值状态可能为趋势/动量信号提供条件信息。",
+      "targets": [
+        20,
+        60
+      ],
+      "baseline_ids": [
+        "B01",
+        "B03"
+      ],
+      "primary_metrics": [
+        "conditional_mean_forward_return",
+        "rank_ic",
+        "top_bottom_spread"
+      ],
+      "minimum_valid_etfs_per_date": 30,
+      "support_criteria": "滞后估值变量对动量分组有可重复的增量解释，且不依赖同期重叠相关。",
+      "reject_criteria": "关系在滞后、非重叠期限或控制动量后消失。",
+      "caveats": [
+        "PE/PB/PS 是跟踪指数估值",
+        "估值比率包含价格成分",
+        "估值源发布时间未知，至少滞后一交易观察",
+        "20日变化与20日收益重叠会产生机械相关"
+      ]
+    }
+  ]
+}
