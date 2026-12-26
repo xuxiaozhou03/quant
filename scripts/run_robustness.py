@@ -66,9 +66,11 @@ def run_scenarios() -> dict[str, Any]:
     robustness = json.loads(ROBUSTNESS_CONFIG.read_text(encoding="utf-8"))
     base_config = json.loads(BASE_CONFIG.read_text(encoding="utf-8"))
     annualization_days = int(robustness["annualization_days"])
+    base_run = json.loads((DATA / "backtests" / robustness["baseline_run_id"] / "daily.json").read_text(encoding="utf-8"))
+    common_start_date = base_run["data"][0][base_run["fields"].index("date")]
     scenario_fields = [
         "scenario_id", "holdings_count", "cost_profile", "commission_rate_per_side",
-        "slippage_rate_per_side", "trading_days", "total_return", "annualized_return",
+        "slippage_rate_per_side", "start_date", "end_date", "trading_days", "total_return", "annualized_return",
         "annualized_volatility", "sharpe", "max_drawdown", "benchmark_total_return",
         "excess_total_return", "total_turnover", "total_trades", "total_cost",
     ]
@@ -82,17 +84,16 @@ def run_scenarios() -> dict[str, Any]:
             config["strategy"]["holdings_count"] = int(holdings)
             config["costs"]["commission_rate_per_side"] = float(cost_values["commission_rate_per_side"])
             config["costs"]["slippage_rate_per_side"] = float(cost_values["slippage_rate_per_side"])
-            result = run_backtest(config_override=config, write_detail=False)
+            result = run_backtest(config_override=config, write_detail=False, start_signal_date_override=common_start_date)
             scenario_rows.append([
                 scenario_id, holdings, profile,
                 cost_values["commission_rate_per_side"], cost_values["slippage_rate_per_side"],
-                result["trading_days"], result["total_return"], result["annualized_return"],
+                result["start_date"], result["end_date"], result["trading_days"], result["total_return"], result["annualized_return"],
                 result["annualized_volatility"], result["sharpe"], result["max_drawdown"],
                 result["benchmark_total_return"], result["excess_total_return"],
                 result["total_turnover"], result["total_trades"], result["total_cost"],
             ])
 
-    base_run = json.loads((DATA / "backtests" / robustness["baseline_run_id"] / "daily.json").read_text(encoding="utf-8"))
     daily_fields = base_run["fields"]
     daily_rows = [dict(zip(daily_fields, values)) for values in base_run["data"]]
     periods = []
@@ -119,18 +120,19 @@ def run_scenarios() -> dict[str, Any]:
         year_groups.setdefault(row["date"][:4], []).append(row)
 
     state_fields = [
-        "market_state", "valid_days", "total_return", "annualized_return",
-        "annualized_volatility", "sharpe", "max_drawdown", "benchmark_total_return",
-        "excess_total_return",
+        "market_state", "valid_days", "mean_daily_return", "mean_daily_benchmark_return",
+        "mean_daily_excess", "daily_return_volatility", "positive_day_ratio",
     ]
     state_rows = []
     for state, rows in sorted(state_groups.items()):
-        result = metrics(
-            [float(row["daily_return"]) for row in rows],
-            [float(row["benchmark_daily_return"]) for row in rows],
-            annualization_days,
-        )
-        state_rows.append([state, *[result.get(field) for field in state_fields[1:]]])
+        returns = [float(row["daily_return"]) for row in rows]
+        benchmark_returns = [float(row["benchmark_daily_return"]) for row in rows]
+        daily_std = sample_std(returns)
+        state_rows.append([
+            state, len(rows), statistics.fmean(returns), statistics.fmean(benchmark_returns),
+            statistics.fmean(returns) - statistics.fmean(benchmark_returns),
+            daily_std, sum(value > 0 for value in returns) / len(returns),
+        ])
 
     year_fields = [
         "year", "valid_days", "total_return", "annualized_volatility",
