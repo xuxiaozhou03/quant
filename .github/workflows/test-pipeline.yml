@@ -6,6 +6,8 @@ on:
     paths:
       - "config/pipeline.json"
       - "scripts/run_pipeline.py"
+      - "scripts/write_provenance.py"
+      - "tests/test_provenance.py"
       - "tests/test_pipeline_runner.py"
       - ".github/workflows/test-pipeline.yml"
   workflow_dispatch:
@@ -25,8 +27,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validate pipeline runner syntax
-        run: python -m py_compile scripts/run_pipeline.py
+        run: python -m py_compile scripts/run_pipeline.py scripts/write_provenance.py
       - name: Validate default pipeline plan
         run: python scripts/run_pipeline.py
       - name: Run pipeline configuration tests
-        run: python -m unittest discover -s tests -p "test_pipeline_runner.py" -v
+        run: python -m unittest discover -s tests -v
