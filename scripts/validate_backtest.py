@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import statistics
 from pathlib import Path
 from typing import Any
 
@@ -45,10 +46,11 @@ def validate(run_dir: Path) -> dict[str, Any]:
     summary_obj, summary_rows = read_dataset(run_dir / "summary.json", "backtest_summary")
     daily_obj, daily = read_dataset(run_dir / "daily.json", "backtest_daily")
     trades_obj, trades = read_dataset(run_dir / "trades.json", "backtest_trades")
+    holdings_obj, holdings = read_dataset(run_dir / "holdings.json", "backtest_holdings")
     if len(summary_rows) != 1 or not daily:
         raise ValueError("backtest must contain one summary row and at least one daily row")
     summary = summary_rows[0]
-    if summary_obj.get("run_id") != strategy["id"] or daily_obj.get("run_id") != strategy["id"] or trades_obj.get("run_id") != strategy["id"]:
+    if summary_obj.get("run_id") != strategy["id"] or daily_obj.get("run_id") != strategy["id"] or trades_obj.get("run_id") != strategy["id"] or holdings_obj.get("run_id") != strategy["id"]:
         raise ValueError("run IDs do not match configuration")
     if summary_obj.get("config") != config:
         raise ValueError("summary does not preserve the exact run configuration")
@@ -70,6 +72,12 @@ def validate(run_dir: Path) -> dict[str, Any]:
             raise ValueError(f"invalid portfolio state at {day}")
         if abs(row["nav"] - row["equity"] / float(config["portfolio"]["initial_capital"])) > 1e-8:
             raise ValueError(f"NAV does not reconcile with equity at {day}")
+        if row["gross_exposure"] < -1e-8 or row["gross_exposure"] > 1 + 1e-8 or row["target_gross_exposure"] < 0 or row["target_gross_exposure"] > 1:
+            raise ValueError(f"gross exposure outside allowed range at {day}")
+        if abs(row["gross_exposure"] + row["cash_weight"] - 1) > 1e-8:
+            raise ValueError(f"gross exposure and cash weight do not sum to one at {day}")
+        if row["drawdown"] > 1e-9:
+            raise ValueError(f"positive drawdown at {day}")
         if previous_equity is not None:
             expected_return = row["equity"] / previous_equity - 1
             if abs(row["daily_return"] - expected_return) > 1e-8:
@@ -85,6 +93,36 @@ def validate(run_dir: Path) -> dict[str, Any]:
         previous_benchmark_nav = row["benchmark_nav"]
     if daily[0]["daily_return"] != 0 or daily[0]["benchmark_daily_return"] != 0:
         raise ValueError("first backtest row must establish the initial NAV without a return")
+    daily_by_date = {row["date"]: row for row in daily}
+    holdings_by_date: dict[str, list[dict[str, Any]]] = {}
+    for i, holding in enumerate(holdings):
+        if holding["date"] not in daily_by_date:
+            raise ValueError(f"holding references unknown date at row {i}")
+        if holding["units"] <= 0 or abs(holding["units"] / lot_size - round(holding["units"] / lot_size)) > 1e-8:
+            raise ValueError(f"holding quantity violates lot size at row {i}")
+        if holding["stale"] not in {0, 1}:
+            raise ValueError(f"invalid stale flag at holding row {i}")
+        if abs(holding["market_value"] - holding["units"] * holding["mark_price"]) > 1e-6:
+            raise ValueError(f"holding market value mismatch at row {i}")
+        equity = daily_by_date[holding["date"]]["equity"]
+        if abs(holding["weight"] - holding["market_value"] / equity) > 1e-8:
+            raise ValueError(f"holding weight mismatch at row {i}")
+        holdings_by_date.setdefault(holding["date"], []).append(holding)
+    for day, daily_row in daily_by_date.items():
+        rows = holdings_by_date.get(day, [])
+        weights = sorted([row["weight"] for row in rows], reverse=True)
+        if len(rows) != daily_row["holding_count"]:
+            raise ValueError(f"holding count mismatch at {day}")
+        if abs(sum(weights) - daily_row["gross_exposure"]) > 1e-8:
+            raise ValueError(f"holdings do not reconcile with gross exposure at {day}")
+        if abs(sum(weight * weight for weight in weights) - daily_row["hhi"]) > 1e-8:
+            raise ValueError(f"HHI does not reconcile at {day}")
+        if abs((weights[0] if weights else 0.0) - daily_row["top1_weight"]) > 1e-8:
+            raise ValueError(f"top-1 weight does not reconcile at {day}")
+        if abs(sum(weights[:3]) - daily_row["top3_weight"]) > 1e-8:
+            raise ValueError(f"top-3 weight does not reconcile at {day}")
+        if sum(row["stale"] for row in rows) != daily_row["stale_holding_count"]:
+            raise ValueError(f"stale holding count mismatch at {day}")
     trade_dates = {row["date"] for row in daily}
     for i, trade in enumerate(trades):
         if trade["side"] not in {"buy", "sell"} or trade["date"] not in trade_dates or trade["date"] <= trade["signal_date"]:
@@ -112,13 +150,25 @@ def validate(run_dir: Path) -> dict[str, Any]:
         raise ValueError("final equity does not reconcile")
     if summary["max_drawdown"] > 1e-9:
         raise ValueError("maximum drawdown must be non-positive")
+    if abs(summary["max_drawdown"] - min(row["drawdown"] for row in daily)) > 1e-8:
+        raise ValueError("maximum drawdown does not reconcile with daily drawdown")
+    for summary_field, daily_field in [
+        ("average_gross_exposure", "gross_exposure"), ("max_gross_exposure", "gross_exposure"),
+        ("average_cash_weight", "cash_weight"), ("average_hhi", "hhi"),
+        ("average_top1_weight", "top1_weight"), ("average_top3_weight", "top3_weight"),
+        ("max_position_weight_observed", "top1_weight"),
+    ]:
+        expected = (max(row[daily_field] for row in daily) if summary_field.startswith("max_") else
+                    statistics.fmean(row[daily_field] for row in daily))
+        if abs(summary[summary_field] - expected) > 1e-8:
+            raise ValueError(f"{summary_field} does not reconcile with daily data")
     if abs(summary["total_commission"] - sum(row["commission"] for row in daily)) > 1e-6:
         raise ValueError("commission total does not reconcile")
     if abs(summary["total_slippage_cost"] - sum(row["slippage_cost"] for row in daily)) > 1e-6:
         raise ValueError("slippage total does not reconcile")
     if abs(summary["total_turnover"] - sum(row["turnover"] for row in daily)) > 1e-8:
         raise ValueError("turnover total does not reconcile")
-    return {"daily_rows": len(daily), "trade_count": len(trades), "start_date": daily[0]["date"], "end_date": daily[-1]["date"]}
+    return {"daily_rows": len(daily), "trade_count": len(trades), "holding_rows": len(holdings), "start_date": daily[0]["date"], "end_date": daily[-1]["date"]}
 
 
 if __name__ == "__main__":
