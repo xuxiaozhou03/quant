@@ -6,6 +6,7 @@ on:
     paths:
       - "scripts/build_signal_research.py"
       - "scripts/validate_signal_research.py"
+      - "scripts/validate_research_hypotheses.py"
       - "research/hypotheses.json"
       - "data/features/**"
       - "data/klines/**"
