@@ -9,6 +9,15 @@
     20,
     60
   ],
+  "hypothesis_ids": [
+    "H01",
+    "H02",
+    "H03",
+    "H04",
+    "H05",
+    "H06",
+    "H07"
+  ],
   "date_start": "2005-02-23",
   "date_end": "2026-12-25",
   "market_date_count": 5310,
