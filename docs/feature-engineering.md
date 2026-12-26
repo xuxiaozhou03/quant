@@ -8,7 +8,7 @@ Every feature record is keyed by trading date. Longitudinal features describe on
 
 - ETF: `data/features/etf/{ETF_CODE}.json`
 - Index: `data/features/index/{INDEX_CODE}.json`
-- Definitions: `data/features/metadata/feature_definitions.json` (to be added with the implementation)
+- Definitions: `data/features/metadata/feature_definitions.json`
 
 No separate rankings dataset is required. Technical indicators with user-selectable parameters (MA/EMA, MACD, RSI, KDJ, Bollinger Bands, ATR, etc.) remain on-demand calculations.
 
@@ -56,13 +56,7 @@ All rolling windows use trading observations, not calendar days. A feature for d
 No valuation observation on a date means null; do not forward-fill across missing dates in the first version.
 
 ### ETF relative to its tracking index
-Join ETF and index daily returns on exact dates; do not silently align to nearest dates.
-- `excess_return_{N}d`: ETF cumulative return over N observations minus index cumulative return over the same dates, N in 1, 5, 20, 60, 120, 250.
-- `tracking_error_{N}d`: sample standard deviation of daily ETF-minus-index returns * sqrt(252), N in 20, 60, 250.
-- `correlation_{N}d`: Pearson correlation of daily ETF and index returns, N in 20, 60, 250.
-- `beta_{N}d`: covariance(ETF returns, index returns) / variance(index returns), N in 60, 250.
-
-If the matched observations are insufficient, or index variance is zero, return null.
+The current raw repository has ETF daily K-lines but no index daily K-line series. Therefore excess return, tracking error, correlation and beta are not generated in v1. Add them only after an index K-line source is collected and exact-date alignment can be performed. Never substitute ETF returns for index returns.
 
 ## 4. ETF cross-sectional features: full tracked universe only
 
@@ -103,5 +97,5 @@ From existing PE/PB/PS series, store the index's daily valuation value, source h
 
 - Normal run recalculates affected histories safely, including enough lookback for rolling windows and any expanding valuation statistics. The initial implementation may rebuild all features if incremental correctness cannot be guaranteed.
 - Force run rebuilds all ETF/index feature files and all historical cross-sectional ranks from source data.
-- Build outputs in temporary files, validate all outputs, then atomically replace feature files. A failed build must not leave a half-written feature dataset.
+- Build all outputs in a staging directory before promoting them to `data/features/`; a calculation failure before promotion must leave existing feature files untouched. The CI then validates the promoted output before committing.
 - The feature workflow runs independently after a successful collection workflow, and can also be manually dispatched. It must not start collection itself.
