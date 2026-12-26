@@ -389,4 +389,4 @@ def run():
         save_json(OUT/"validation-report.json",report)
         write_status(status)
 
-if __name__=="__main__": raise SystemExit(run())
+if __name__=="__main__": raise SystemExit("Run scripts/run_collector.py so collection remains transactional.")
