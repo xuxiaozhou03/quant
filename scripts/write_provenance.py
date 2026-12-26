@@ -30,6 +30,10 @@ def git_commit() -> str:
 
 
 def display_path(path: Path) -> str:
+    value = path.resolve().as_posix()
+    marker = "/.collection-transaction/data/"
+    if marker in value:
+        return "data/" + value.split(marker, 1)[1]
     try:
         return path.resolve().relative_to(ROOT).as_posix()
     except ValueError:
