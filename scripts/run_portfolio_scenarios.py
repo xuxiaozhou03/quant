@@ -154,7 +154,7 @@ def run_portfolio_scenarios() -> dict[str, Any]:
         ]) if scenario_correlations else 0.0
         scenario_rows.append([
             scenario["id"], scenario["weighting"], scenario.get("risk_measure"),
-            1 if risk_rules else 0, result["trading_days"] and strategy["holdings_count"],
+            1 if risk_rules else 0, strategy["holdings_count"],
             strategy["max_position_weight"], result["total_return"], result["annualized_return"],
             result["annualized_volatility"], result["sharpe"], result["max_drawdown"],
             result["benchmark_total_return"], result["excess_total_return"],
