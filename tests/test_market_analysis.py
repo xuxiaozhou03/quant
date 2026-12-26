@@ -70,6 +70,23 @@ class MarketAnalysisTests(unittest.TestCase):
         self.assertEqual(last["return_20d_volatility_20d_pair_count"], 30)
         self.assertAlmostEqual(last["return_20d_volatility_20d_correlation"], 1.0)
 
+    def test_risk_percentile_uses_market_date_window_not_last_valid_count(self):
+        rows = []
+        start = date(2026, 1, 1)
+        for offset in range(261):
+            day = (start + timedelta(days=offset)).isoformat()
+            volatility = 0.1 if offset < 60 else (0.2 if offset == 260 else None)
+            rows.append({
+                "date": day,
+                "return_20d": None,
+                "volatility_20d": volatility,
+            })
+        fields, output = market_daily_rows({"A": rows})
+        last = dict(zip(fields, output[-1]))
+        self.assertEqual(last["risk_sample_count"], 1)
+        self.assertEqual(last["risk_state"], "insufficient")
+        self.assertIsNone(last["volatility_20d_median_percentile"])
+
     def test_trend_requires_minimum_sample(self):
         features = {
             "A": [{"date": "2026-01-01", "return_20d": 0.1, "volatility_20d": 0.1}],
