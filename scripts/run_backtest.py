@@ -88,6 +88,64 @@ def build_signal_schedule(
     return schedule, first_signal_date
 
 
+def compute_target_weights(
+    codes: list[str],
+    features_by_code: dict[str, dict[str, dict[str, Any]]],
+    signal_date: str,
+    weighting: str = "equal",
+    risk_measure: str | None = None,
+    max_position_weight: float = 1.0,
+) -> dict[str, float]:
+    if not codes:
+        return {}
+    if max_position_weight <= 0:
+        raise ValueError("max_position_weight must be positive")
+    raw: dict[str, float] = {}
+    for code in codes:
+        if weighting == "equal":
+            raw[code] = 1.0
+            continue
+        if weighting not in {"inverse_volatility", "inverse_downside_volatility"}:
+            raise ValueError(f"unsupported portfolio weighting: {weighting}")
+        feature = features_by_code.get(code, {}).get(signal_date)
+        value = finite(feature.get(risk_measure)) if feature and risk_measure else None
+        if value is not None and value > 0:
+            raw[code] = 1.0 / value
+    if not raw:
+        return {}
+    cap = min(1.0, float(max_position_weight))
+    if len(raw) * cap < 1.0:
+        return {code: cap for code in raw}
+
+    weights: dict[str, float] = {}
+    active = list(raw)
+    remaining = 1.0
+    while active and remaining > 1e-12:
+        total = sum(raw[code] for code in active)
+        proposals = {code: remaining * raw[code] / total for code in active}
+        capped = [code for code, weight in proposals.items() if weight > cap + 1e-12]
+        if not capped:
+            weights.update(proposals)
+            break
+        for code in capped:
+            weights[code] = cap
+            remaining -= cap
+        active = [code for code in active if code not in set(capped)]
+    return weights
+
+
+def select_gross_exposure(prior_equity: float, peak_equity: float, risk_controls: dict[str, Any]) -> float:
+    maximum = min(1.0, max(0.0, float(risk_controls.get("max_gross_exposure", 1.0))))
+    if not risk_controls.get("enabled", False) or peak_equity <= 0:
+        return maximum
+    drawdown = max(0.0, 1 - prior_equity / peak_equity)
+    exposure = maximum
+    for rule in sorted(risk_controls.get("drawdown_rules", []), key=lambda item: float(item["drawdown_threshold"])):
+        if drawdown >= float(rule["drawdown_threshold"]):
+            exposure = min(exposure, float(rule["max_gross_exposure"]))
+    return max(0.0, min(maximum, exposure))
+
+
 def sample_std(values: list[float]) -> float | None:
     if len(values) < 2:
         return None
