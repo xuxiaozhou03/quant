@@ -98,7 +98,11 @@ def write_json(path: Path, payload: dict[str, Any]) -> None:
     tmp.replace(path)
 
 
-def run_backtest(config_override: dict[str, Any] | None = None, write_detail: bool = True) -> dict[str, Any]:
+def run_backtest(
+    config_override: dict[str, Any] | None = None,
+    write_detail: bool = True,
+    start_signal_date_override: str | None = None,
+) -> dict[str, Any]:
     config = config_override if config_override is not None else json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     strategy = config["strategy"]
     portfolio_config = config["portfolio"]
@@ -135,6 +139,10 @@ def run_backtest(config_override: dict[str, Any] | None = None, write_detail: bo
         signal_field=strategy["signal_field"],
         lower_rank_is_stronger=bool(strategy["lower_rank_is_stronger"]),
     )
+    if start_signal_date_override is not None:
+        if start_signal_date_override not in market_dates:
+            raise ValueError(f"common start date is not a market date: {start_signal_date_override}")
+        start_signal_date = start_signal_date_override
     start_index = market_dates.index(start_signal_date)
     dates = market_dates[start_index:]
 
