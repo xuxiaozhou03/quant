@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "stage": "signal_research",
-  "generated_at": "2026-12-26T05:58:08.194776+00:00",
-  "source_commit": "0662d526be53f728e840ff6fe5307500426a8212",
-  "data_version": "0662d526be53f728e840ff6fe5307500426a8212",
+  "generated_at": "2026-12-26T05:59:08.594761+00:00",
+  "source_commit": "ad93fd06d1610350c2ab2ffbd25aa0ed6a8e074b",
+  "data_version": "ad93fd06d1610350c2ab2ffbd25aa0ed6a8e074b",
   "workflow": {
     "repository": "xuxiaozhou03/quant",
-    "run_id": "51906017148",
+    "run_id": "51906072856",
     "run_attempt": "1",
-    "run_url": "https://github.com/xuxiaozhou03/quant/actions/runs/51906017148"
+    "run_url": "https://github.com/xuxiaozhou03/quant/actions/runs/51906072856"
   },
   "configs": [
     {
