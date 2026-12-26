@@ -67,7 +67,7 @@ Risk dimension:
 Combined label:
 - When both dimensions are available, combine as `strong|weak|mixed + high|normal|low risk`, e.g. `strong_high_risk`.
 - If either dimension is insufficient, combined label is `insufficient`.
-- Include trend and risk component values, thresholds/percentile, valid sample counts, and reason text in the daily output.
+- Include trend and risk component values, thresholds/percentile, current cross-sectional sample counts, trailing-window valid market-date count, and reason text in the daily output. `risk_sample_count` is the current day's valid ETF volatility count; `risk_history_valid_count` is the number of valid daily market medians in the configured lookback.
 
 The market-state label is recalculated independently for each trading date; there is no smoothing or hysteresis in v1. A label change is descriptive only. No hidden weights, opaque composite score, or inferred buy/sell recommendation is allowed.
 
