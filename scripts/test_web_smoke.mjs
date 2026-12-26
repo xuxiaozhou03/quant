@@ -27,10 +27,23 @@ try {
   await waitHeading("市场总览");
   assert.match(await heading().textContent(), /市场总览/);
   assert.match(await page.locator("#data-status-text").textContent(), /ETFs/);
+  const marketHistory = await page.evaluate(async () => {
+    const manifest = await (await fetch("./data/manifest.json")).json();
+    const index = await (await fetch("./data/market/daily_leaders/index.json")).json();
+    const year = manifest.latest_feature_date.slice(0,4);
+    const path = index.years[year] || Object.values(index.years).at(-1);
+    return path ? (await (await fetch("./data/" + path)).json()).dates : [];
+  });
+  if (marketHistory.length > 2) {
+    const historicalDate = marketHistory[marketHistory.length - 2].date;
+    await page.locator("#market-date").fill(historicalDate);
+    await page.locator("#market-date").dispatchEvent("change");
+    assert.equal(await page.locator("#market-date").inputValue(), historicalDate, "market overview should switch trading dates");
+  }
 
-  await page.locator('a[href="#/etfs"]').first().click();
-  await waitHeading("ETF 市场");
-  assert.match(await heading().textContent(), /ETF 市场/);
+  await page.goto(base + "#/etfs", { waitUntil: "networkidle" });
+  await waitHeading("ETF 行情");
+  assert.match(await heading().textContent(), /ETF 行情/);
   const manifest = await page.evaluate(async () => (await fetch("./data/manifest.json")).json());
   assert.ok(manifest.etfs.length > 0, "manifest should contain ETFs");
   let provenanceStageCount = 0;
@@ -49,6 +62,7 @@ try {
   await search.fill("");
   await page.locator("#etf-sort").selectOption("return_60d");
   await page.locator("#sort-dir").click();
+  await page.locator("#etf-category").selectOption("all");
   await page.locator("#page-size").selectOption("100");
   await page.locator("#next").click();
   assert.match(await page.locator(".pagination").textContent(), /2 \/ /);
@@ -60,13 +74,10 @@ try {
   assert.ok(await page.locator("#detail-price-chart svg").count(), "ETF price chart should render");
   assert.ok(await page.locator("#detail-amount-chart svg").count(), "ETF amount chart should render");
 
-  await page.goto(base + "#/analysis", { waitUntil: "networkidle" });
-  await waitHeading("市场分析");
-  assert.match(await heading().textContent(), /市场分析/);
-  await page.locator("#analysis-start").fill("2024-01-02");
-  await page.locator("#analysis-end").fill("2025-12-31");
-  await page.locator("#analysis-reset").click();
-  assert.ok(await page.locator("#app table tbody tr").count() > 0, "analysis tables should render");
+  await page.goto(base + "#/research", { waitUntil: "networkidle" });
+  await waitHeading("研究");
+  assert.match(await heading().textContent(), /研究/);
+  assert.ok(await page.locator(".run-card").count() >= 4, "research ideas should render independently");
 
   await page.goto(base + "#/backtests", { waitUntil: "networkidle" });
   await waitHeading("回测与组合");
@@ -111,7 +122,7 @@ try {
   await emptyPage.route("**/data/analysis/market/daily.json", route => route.fulfill({ json: { fields: ["date"], data: [] } }));
   await emptyPage.route("**/data/analysis/index/valuation_latest.json", route => route.fulfill({ json: { fields: ["index_code"], data: [] } }));
   await emptyPage.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await emptyPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 市场"));
+  await emptyPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 行情"));
   assert.ok(await emptyPage.locator(".empty-state").count(), "empty ETF universe should show an empty state");
   await emptyPage.close();
 
@@ -124,7 +135,7 @@ try {
   };
   await missingFieldPage.route("**/data/manifest.json", route => route.fulfill({ json: sparseManifest }));
   await missingFieldPage.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await missingFieldPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 市场"));
+  await missingFieldPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 行情"));
   assert.match(await missingFieldPage.locator("#app tbody").textContent(), /—/, "missing feature fields should render as unavailable, not zero");
   await missingFieldPage.close();
 
@@ -164,8 +175,8 @@ try {
   assert.deepEqual(failedDataRequests, [], "normal static JSON requests should not fail");
   console.log(JSON.stringify({
     status: "success",
-    routes: ["overview", "etf-list", "etf-detail", "analysis", "backtest-list", "backtest-detail", "deep-link-refresh"],
-    interactions: ["ETF search", "sorting", "pagination", "detail range", "analysis date range"],
+    routes: ["market-overview", "ETF-quote-table", "ETF-detail", "research", "backtest-list", "backtest-detail", "deep-link-refresh"],
+    interactions: ["market date selection", "ETF search", "category filtering", "sorting", "pagination", "detail range"],
     edgeCases: ["empty ETF universe", "missing feature fields", "manifest load failure", "missing ETF detail asset", "provenance index link"],
     mobile: "390x844 no horizontal overflow",
     pageErrors: pageErrors.length,

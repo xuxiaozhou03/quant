@@ -160,3 +160,68 @@ pre.data-error { white-space: pre-wrap; color: #b35a56; font-size: 11px; }
   .state-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .search-input { min-width: 100%; width: 100%; }
 }
+
+
+/* Mobile-first product shell */
+.app-shell { display:block; min-height:100vh; }
+.sidebar { display:none !important; }
+.main-column { min-height:100vh; padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+.topbar { height:54px; padding:0 14px; }
+.mobile-brand { display:flex; }
+.breadcrumb { display:none; }
+.topbar-right { gap:7px; font-size:10px; }
+/* Keep provenance visible on wider screens; the compact mobile header hides it via the mobile rule. */
+.content { width:100%; max-width:760px; padding:18px 12px 28px; }
+.footer { max-width:760px; margin:0 auto; padding:12px; flex-direction:column; gap:5px; }
+.mobile-nav { display:flex; position:fixed; left:0; right:0; bottom:0; top:auto; z-index:30; height:calc(58px + env(safe-area-inset-bottom)); padding:5px 8px calc(5px + env(safe-area-inset-bottom)); justify-content:space-around; align-items:center; background:rgba(255,255,255,.97); border-top:1px solid var(--line); border-bottom:0; box-shadow:0 -5px 18px rgba(21,37,56,.06); }
+.mobile-nav a { flex:1; text-align:center; color:#7e8d99; font-size:11px; padding:11px 4px; border:0; border-radius:8px; }
+.mobile-nav a.active { color:var(--teal); background:var(--teal-soft); font-weight:700; }
+.page-heading { margin:2px 0 16px; }
+h1 { font-size:22px; }
+.page-subtitle { font-size:11px; }
+.heading-meta { text-align:left; }
+.kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+.kpi { padding:12px; }
+.kpi-value { font-size:20px; margin-top:8px; }
+.kpi-foot { font-size:9px; }
+.section-card { padding:13px 11px; }
+.section-head { margin-bottom:11px; }
+.two-col,.three-col { grid-template-columns:1fr; }
+.metric-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.metric { padding:9px; }
+.metric strong { font-size:14px; }
+.state-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.state-item { padding:9px; }
+.table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+table { font-size:10px; }
+th { padding:9px 7px; }
+td { padding:10px 7px; }
+.toolbar { gap:7px; }
+.search-input { width:100%; min-width:0; }
+.select-input { max-width:100%; }
+.pagination { align-items:flex-start; flex-direction:column; }
+.pagination-controls { width:100%; justify-content:space-between; }
+.market-date-bar { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px; margin-bottom:10px; }
+.market-date-bar label { display:flex; flex-direction:column; gap:3px; color:var(--muted); font-size:9px; }
+.market-date-bar .select-input { width:140px; height:32px; }
+.breadth-bar { height:10px; overflow:hidden; border-radius:20px; background:#249b72; }
+.breadth-bar span { display:block; height:100%; background:#d94a4a; }
+.breadth-labels { display:flex; justify-content:space-between; color:var(--muted); font-size:10px; margin-top:7px; }
+.compact-metrics { margin-top:12px; }
+.etf-toolbar { padding:12px 9px; }
+.filter-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto; gap:6px; margin-top:8px; }
+.filter-row .select-input { width:100%; min-width:0; font-size:10px; padding:0 5px; }
+.table-caption { display:flex; justify-content:space-between; color:var(--muted); font-size:10px; margin:12px 1px 7px; }
+.quote-table-wrap { border-top:1px solid var(--line); }
+.quote-table { width:100%; min-width:540px; table-layout:fixed; font-size:11px; }
+.quote-table th,.quote-table td { padding:10px 8px; text-align:right; white-space:nowrap; }
+.quote-table th:first-child,.quote-table td:first-child { position:sticky; left:0; z-index:2; text-align:left; background:#fff; width:132px; min-width:132px; max-width:132px; box-shadow:1px 0 0 var(--line); }
+.quote-table thead th:first-child { z-index:4; background:#f8fafb; }
+.quote-table td.name-cell { overflow:hidden; text-overflow:ellipsis; }
+.quote-table .subtext { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:9px; }
+.quote-table th[data-sort] { cursor:pointer; }
+.etf-toolbar .pagination { padding:12px 2px 0; }
+.notice { font-size:10px; padding:9px 10px; }
+.chart { min-height:170px; }
+.chart-empty { min-height:130px; }
+.run-card { padding:13px; }

@@ -23,6 +23,7 @@
 - [已知限制与维护清单](docs/maintenance.md)
 - [项目最终交付报告](docs/project-final-report.md)
 - [静态 Web 面板说明](docs/web-dashboard.md)
+- [移动端产品改版说明](docs/mobile-product-design.md)
 
 ## 本地执行
 
