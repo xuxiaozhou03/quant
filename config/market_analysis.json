@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "trend": {
+    "minimum_valid_etfs": 30,
+    "strong_median_return_20d_gt": 0.0,
+    "strong_advancing_ratio_gte": 0.55,
+    "weak_median_return_20d_lt": 0.0,
+    "weak_advancing_ratio_lte": 0.45
+  },
+  "risk": {
+    "metric": "cross_sectional_median_volatility_20d",
+    "lookback_market_dates": 252,
+    "minimum_valid_history": 60,
+    "high_percentile_gte": 80.0,
+    "low_percentile_lte": 20.0
+  },
+  "correlation": {
+    "minimum_pairs": 30
+  },
+  "strength": {
+    "rank_change_lookback_observations": 5,
+    "top_quintile_persistence_market_dates": 20,
+    "top_quintile_fraction": 0.2
+  }
+}
