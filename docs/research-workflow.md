@@ -110,6 +110,8 @@ ETF 采集通过 scripts/run_collector.py 进入 scripts/collection_transaction.
 - 回测每个 run 目录包含 summary.json、daily.json、trades.json、holdings.json 和参数快照 config.json；summary 同时嵌入完整策略配置和 universe 口径。
 - 稳健性和组合研究的 definitions 文件保存对应配置快照、切分和限制说明。
 - Pages manifest.json 的 data_version 是构建时使用的 Git commit，另有生成时间、最新特征日期和 universe 口径。
+- 每个自动化阶段在 data/provenance/ 下写入阶段元数据：source_commit/data_version、配置 SHA-256、输入/输出路径指纹、workflow run ID 和运行链接。
+- Pages 将各阶段元数据汇总为 provenance/index.json；面板顶部的“版本追溯”链接可直接查看。
 - 统一本地运行记录保存代码 commit 和各配置文件 SHA-256，可将一次本地执行追溯到代码与参数版本。
 - GitHub Actions run ID、commit 和 artifact 可用于定位自动化执行日志及失败报告。
 
