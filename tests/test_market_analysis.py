@@ -39,9 +39,9 @@ class MarketAnalysisTests(unittest.TestCase):
                     "date": day,
                     "return_1d": 0.01 if code_num % 3 else 0.0,
                     "return_5d": 0.02,
-                    "return_20d": 0.03,
+                    "return_20d": 0.02 + code_num / 1000,
                     "return_60d": 0.05,
-                    "volatility_20d": 0.10,
+                    "volatility_20d": 0.05 + code_num / 1000,
                     "volatility_60d": 0.12,
                     "max_drawdown_20d": -0.02,
                     "max_drawdown_60d": -0.04,
@@ -64,6 +64,8 @@ class MarketAnalysisTests(unittest.TestCase):
         self.assertEqual(last["market_state"], "strong_high_risk")
         self.assertEqual(last["volatility_20d_median_percentile"], 100.0)
         self.assertEqual(last["amount_ma_20d_total"], sum(1000.0 + n for n in range(30)))
+        self.assertEqual(last["return_20d_volatility_20d_pair_count"], 30)
+        self.assertAlmostEqual(last["return_20d_volatility_20d_correlation"], 1.0)
 
     def test_trend_requires_minimum_sample(self):
         features = {
@@ -82,16 +84,22 @@ class MarketAnalysisTests(unittest.TestCase):
         ]
         features = {
             "A": [
-                {"date": "2026-01-01", "return_20d": 0.1, "return_20d_rank": 1},
-                {"date": "2026-01-02", "return_20d": 0.2, "return_20d_rank": 1},
+                {"date": f"2026-01-{i + 1:02d}", "return_20d": 0.10 + i * 0.01, "return_20d_rank": rank}
+                for i, rank in enumerate([100, 50, 45, 44, 43, 42, 40])
             ],
-            "B": [{"date": "2026-01-01", "return_20d": -0.1, "return_20d_rank": 2}],
+            "B": [
+                {"date": f"2026-01-{i + 1:02d}", "return_20d": -0.10, "return_20d_rank": 2}
+                for i in range(7)
+            ],
         }
         day, fields, rows = latest_etf_panel(etfs, features)
-        self.assertEqual(day, "2026-01-02")
-        self.assertEqual(len(rows), 1)
+        self.assertEqual(day, "2026-01-07")
+        self.assertEqual(len(rows), 2)
         panel_row = dict(zip(fields, rows[0]))
         self.assertEqual(panel_row["code"], "A")
+        self.assertEqual(panel_row["return_20d_rank_change_5d"], 10)
+        self.assertAlmostEqual(panel_row["return_20d_momentum_change_5d"], 0.05)
+        self.assertEqual(panel_row["return_20d_top_quintile_days_20d"], 7)
         self.assertNotIn("strength_score", fields)
 
 
