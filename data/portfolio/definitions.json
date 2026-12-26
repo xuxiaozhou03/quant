@@ -2,8 +2,8 @@
   "version": 1,
   "status": "exploratory_portfolio_overlay_not_strategy_validation",
   "common_start_date": "2010-07-30",
-  "scenario_count": 5,
-  "correlation_rebalance_observations": 985,
+  "scenario_count": 7,
+  "correlation_rebalance_observations": 1379,
   "correlation_lookback_observations": 60,
   "portfolio_config": {
     "version": 1,
@@ -17,18 +17,35 @@
         "id": "portfolio_equal_top10",
         "weighting": "equal",
         "risk_measure": null,
-        "drawdown_guard": []
+        "drawdown_guard": [],
+        "volatility_target_annualized": null
       },
       {
         "id": "portfolio_inverse_vol_top10",
         "weighting": "inverse_volatility",
         "risk_measure": "volatility_20d",
-        "drawdown_guard": []
+        "drawdown_guard": [],
+        "volatility_target_annualized": null
       },
       {
         "id": "portfolio_inverse_downside_vol_top10",
         "weighting": "inverse_downside_volatility",
         "risk_measure": "downside_volatility_20d",
+        "drawdown_guard": [],
+        "volatility_target_annualized": null
+      },
+      {
+        "id": "portfolio_risk_parity_top10",
+        "weighting": "risk_parity",
+        "risk_measure": null,
+        "volatility_target_annualized": null,
+        "drawdown_guard": []
+      },
+      {
+        "id": "portfolio_vol_target_equal_top10",
+        "weighting": "equal",
+        "risk_measure": null,
+        "volatility_target_annualized": 0.15,
         "drawdown_guard": []
       },
       {
@@ -44,7 +61,8 @@
             "drawdown_threshold": 0.3,
             "max_gross_exposure": 0.25
           }
-        ]
+        ],
+        "volatility_target_annualized": null
       },
       {
         "id": "portfolio_inverse_vol_dd_guard_top10",
@@ -59,7 +77,8 @@
             "drawdown_threshold": 0.3,
             "max_gross_exposure": 0.25
           }
-        ]
+        ],
+        "volatility_target_annualized": null
       }
     ],
     "evaluation": {
