@@ -107,6 +107,7 @@ def run_backtest() -> dict[str, Any]:
     initial_capital = float(portfolio_config["initial_capital"])
     commission_rate = float(costs["commission_rate_per_side"])
     slippage_rate = float(costs["slippage_rate_per_side"])
+    annualization_days = int(portfolio_config["annualization_days"])
 
     _, etfs = read_compact(DATA / "etf" / "list.json")
     features_by_code: dict[str, dict[str, dict[str, Any]]] = {}
@@ -314,10 +315,10 @@ def run_backtest() -> dict[str, Any]:
     final_nav = daily_rows[-1]["nav"]
     total_return = final_nav - 1
     n_periods = len(returns)
-    annualized_return = (final_nav ** (252 / n_periods) - 1) if n_periods > 0 and final_nav > 0 else None
+    annualized_return = (final_nav ** (annualization_days / n_periods) - 1) if n_periods > 0 and final_nav > 0 else None
     daily_std = sample_std(returns)
-    annualized_volatility = daily_std * math.sqrt(252) if daily_std is not None else None
-    sharpe = statistics.fmean(returns) / daily_std * math.sqrt(252) if daily_std and daily_std > 0 else None
+    annualized_volatility = daily_std * math.sqrt(annualization_days) if daily_std is not None else None
+    sharpe = statistics.fmean(returns) / daily_std * math.sqrt(annualization_days) if daily_std and daily_std > 0 else None
     peak = 1.0
     max_drawdown = 0.0
     for row in daily_rows:
