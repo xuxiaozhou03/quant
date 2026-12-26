@@ -32,3 +32,5 @@ jobs:
         run: python scripts/run_pipeline.py
       - name: Run pipeline configuration tests
         run: python -m unittest discover -s tests -v
+
+# Verifies the current pipeline runner and provenance contract.
