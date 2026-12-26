@@ -65,6 +65,14 @@ def validate_market_daily(path: Path) -> int:
             raise ValueError(f"{path}: invalid risk state")
         if row["market_state"] != "insufficient" and row["market_state"] != f"{row['trend_state']}_{row['risk_state']}_risk":
             raise ValueError(f"{path}: combined market state does not match components")
+        pair_count = row["return_20d_volatility_20d_pair_count"]
+        correlation = row["return_20d_volatility_20d_correlation"]
+        if pair_count < 0 or pair_count != int(pair_count):
+            raise ValueError(f"{path}: invalid return/risk pair count")
+        if pair_count < 30 and correlation is not None:
+            raise ValueError(f"{path}: correlation must be null with fewer than 30 pairs")
+        if correlation is not None and not -1.0000001 <= correlation <= 1.0000001:
+            raise ValueError(f"{path}: correlation outside [-1, 1]")
     if not rows:
         raise ValueError(f"{path}: market daily output is empty")
     universe = obj.get("universe", {})
