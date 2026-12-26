@@ -37,8 +37,6 @@ FIELDS = [
     *[f"max_drawdown_{n}d_rank" for n in (20, 60, 250)],
     "amount_ma_20d_rank", "amount_ma_60d_rank",
     "pe_percentile_rank", "pb_percentile_rank", "ps_percentile_rank",
-    *[f"excess_return_{n}d_rank" for n in (20, 60, 250)],
-    *[f"tracking_error_{n}d_rank" for n in (20, 60, 250)],
 ]
 
 
