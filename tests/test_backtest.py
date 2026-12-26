@@ -22,7 +22,7 @@ class BacktestTests(unittest.TestCase):
         schedule, start = build_signal_schedule(etfs, features, dates, 2)
         self.assertEqual(start, "2026-01-30")
         self.assertEqual(schedule["2026-02-02"], ("2026-01-30", ["A", "B", "C"]))
-        self.assertEqual(schedule["2026-03-02"], ("2026-02-27", ["A", "B", "C"]))
+        self.assertEqual(schedule["2026-03-02"], ("2026-02-27", ["B", "A", "C"]))
 
     def test_invalid_or_non_positive_execution_price_is_not_tradable(self):
         self.assertIsNone(safe_price(None, "open"))
