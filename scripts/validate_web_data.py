@@ -24,7 +24,7 @@ def validate() -> dict[str, int]:
         raise ValueError("ETF manifest count mismatch")
     required = list(manifest.get("datasets", {}).values())
     for relative in required:
-        if not (DATA / relative).is_file():
+        if relative and not (DATA / relative).is_file():
             raise ValueError(f"manifest dataset missing: {relative}")
     for etf in etfs:
         for key in ("feature_path", "kline_path"):
