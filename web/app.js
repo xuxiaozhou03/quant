@@ -108,17 +108,28 @@
     if(!item){app.innerHTML='<div class="error-state">找不到 ETF：'+esc(code)+'<p><a class="back-link" href="#/etfs">返回列表</a></p></div>';return;}
     app.innerHTML='<div class="loading-state"><div class="loader"></div><p>正在载入 '+esc(code)+' 的历史数据…</p></div>';
     const files=await Promise.all([get(item.kline_path),get(item.feature_path),item.valuation_paths.PE?get(item.valuation_paths.PE):null,item.valuation_paths.PB?get(item.valuation_paths.PB):null,item.valuation_paths.PS?get(item.valuation_paths.PS):null]);
-    const kl=rows(files[0]).slice(-250), ft=rows(files[1]).slice(-250), latest=item.latest||{};
+    const kl=rows(files[0]), ft=rows(files[1]), latest=item.latest||{};
     const valuations={PE:files[2]?rows(files[2]):[],PB:files[3]?rows(files[3]):[],PS:files[4]?rows(files[4]):[]};
     const val=Object.keys(valuations).map(k=>{const a=valuations[k],z=a[a.length-1];return '<div class="state-item"><span>'+k+' 估值</span><strong>'+(z?fmt(z.value,3):"—")+'</strong><small>历史分位 '+(z?pct(z.historical_percentile):"—")+'</small></div>';}).join("");
     const fields=[["1 日收益","return_1d"],["5 日收益","return_5d"],["20 日收益","return_20d"],["60 日收益","return_60d"],["120 日收益","return_120d"],["250 日收益","return_250d"],["20 日波动","volatility_20d"],["60 日波动","volatility_60d"],["250 日波动","volatility_250d"],["20 日最大回撤","max_drawdown_20d"],["60 日最大回撤","max_drawdown_60d"],["250 日最大回撤","max_drawdown_250d"],["20 日成交额均值","amount_ma_20d"],["PE 历史分位","pe_percentile"],["PB 历史分位","pb_percentile"],["PS 历史分位","ps_percentile"]];
     const metrics=fields.map(a=>metric(a[0],a[1].includes("amount")?money(latest[a[1]]):pct(latest[a[1]]))).join("");
     app.innerHTML=heading(item.name||code,code+" · "+(item.index_name||"指数未标注")+" · "+(item.index_code||""),'<a class="back-link" href="#/etfs">← 返回 ETF 列表</a><br>数据日期 '+date(latest.feature_date))+
       '<div class="grid kpi-grid">'+kpi("20D 收益",pct(latest.return_20d),"全市场排名 "+integer(latest.return_20d_rank),cls(latest.return_20d))+kpi("60D 收益",pct(latest.return_60d),"全市场排名 "+integer(latest.return_60d_rank),cls(latest.return_60d))+kpi("20D 波动",pct(latest.volatility_20d),"60D 波动 "+pct(latest.volatility_60d))+kpi("规模",money(item.scale),"20D 日均成交额 "+money(latest.amount_ma_20d))+'</div>'+
-      '<div class="grid two-col"><section class="card section-card"><div class="section-head"><div class="section-title">前复权收盘价</div><span class="section-note">最近 250 个交易日</span></div>'+chart(kl.map(x=>x.close),[kl[0]&&kl[0].date,kl[kl.length-1]&&kl[kl.length-1].date])+'</section>'+
-      '<section class="card section-card"><div class="section-head"><div class="section-title">20 日收益率</div><span class="section-note">历史特征序列</span></div>'+chart(ft.map(x=>x.return_20d),[ft[0]&&ft[0].date,ft[ft.length-1]&&ft[ft.length-1].date],null,pct)+'</section></div>'+
+      '<section class="card section-card"><div class="section-head"><div class="section-title">历史区间</div><select id="detail-range" class="select-input"><option value="60">最近 60 日</option><option value="120">最近 120 日</option><option value="250" selected>最近 250 日</option><option value="500">最近 500 日</option><option value="1000">最近 1000 日</option><option value="all">全部历史</option></select></div><div class="subtext">详情文件按 ETF 按需加载；区间切换只更新本地已加载序列。</div></section>'+
+      '<div class="grid two-col" style="margin-top:15px"><section class="card section-card"><div class="section-head"><div class="section-title">前复权收盘价</div><span class="section-note">价格序列</span></div><div id="detail-price-chart"></div></section>'+
+      '<section class="card section-card"><div class="section-head"><div class="section-title">20 日收益率</div><span class="section-note">历史特征序列</span></div><div id="detail-return-chart"></div></section></div>'+
+      '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">成交额</div><span class="section-note">日成交额历史</span></div><div id="detail-amount-chart"></div></section>'+
       '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">最新特征快照</div><span class="section-note">'+date(latest.feature_date)+'</span></div><div class="metric-list">'+metrics+'</div></section>'+
       '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">跟踪指数估值</div><span class="section-note">'+esc(item.index_name||"")+' · '+esc(item.index_code||"")+'</span></div><div class="state-grid">'+val+'</div><div class="subtext" style="margin-top:12px">估值按跟踪指数关联；ETF 自身历史溢价率等无数据项不作推算。</div></section>';
+    const updateCharts=()=>{
+      const value=$("#detail-range").value, count=value==="all"?kl.length:Number(value);
+      const k=kl.slice(-count), f=ft.slice(-count), labels=[k[0]&&k[0].date,k[k.length-1]&&k[k.length-1].date];
+      $("#detail-price-chart").innerHTML=chart(k.map(x=>x.close),labels);
+      $("#detail-return-chart").innerHTML=chart(f.map(x=>x.return_20d),[f[0]&&f[0].date,f[f.length-1]&&f[f.length-1].date],null,pct);
+      $("#detail-amount-chart").innerHTML=chart(k.map(x=>x.amount),labels,"#4778a8",money);
+    };
+    $("#detail-range").addEventListener("change",updateCharts);
+    updateCharts();
   }
   function renderAnalysis() {
     const series=market.slice(-250), last=series[series.length-1]||{}, labels=series.map(x=>x.date), counts={};
