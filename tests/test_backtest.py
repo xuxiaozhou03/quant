@@ -41,6 +41,25 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(schedule["2026-02-02"], ("2026-01-30", ["B", "A"]))
         self.assertEqual(schedule["2026-03-02"], ("2026-02-27", ["A", "B"]))
 
+    def test_history_maturity_filter_uses_only_observations_up_to_signal_date(self):
+        etfs = [{"code": "A"}, {"code": "B"}, {"code": "C"}]
+        features = {
+            "A": {"2026-01-29": {"return_20d_rank": 3}, "2026-01-30": {"return_20d_rank": 1}},
+            "B": {"2026-01-30": {"return_20d_rank": 2}, "2026-02-27": {"return_20d_rank": 1}},
+            "C": {"2026-01-29": {"return_20d_rank": 1}, "2026-01-30": {"return_20d_rank": 3}},
+        }
+        history = {
+            code: sorted(rows) for code, rows in features.items()
+        }
+        dates = ["2026-01-29", "2026-01-30", "2026-02-02", "2026-02-27", "2026-03-02"]
+        schedule, start = build_signal_schedule(
+            etfs, features, dates, 2,
+            feature_dates_by_code=history,
+            minimum_history_observations=2,
+        )
+        self.assertEqual(start, "2026-01-30")
+        self.assertEqual(schedule["2026-02-02"], ("2026-01-30", ["A", "C"]))
+
     def test_invalid_or_non_positive_execution_price_is_not_tradable(self):
         self.assertIsNone(safe_price(None, "open"))
         self.assertIsNone(safe_price({"open": None}, "open"))
