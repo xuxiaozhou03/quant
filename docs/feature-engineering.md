@@ -28,22 +28,22 @@ The current metadata snapshot is not a historical time series. Do not copy today
 All rolling windows use trading observations, not calendar days. A feature for date T may use T and earlier observations only.
 
 ### Returns and price position
-- `return_{N}d`: close[T] / close[T-N] - 1; N in 1, 5, 10, 20, 60, 120, 250.
+- `return_{N}d`: close[T] / close[T-N] - 1; N in 1, 5, 20, 60, 120, 250.
 - `price_high_{N}d`, `price_low_{N}d`: rolling max(high) and min(low), N in 20, 60, 250.
 - `price_position_{N}d`: (close - rolling_low) / (rolling_high - rolling_low), N in 20, 60, 250; null if range is zero.
 - `distance_from_high_{N}d`: close / rolling_high - 1, N in 20, 60, 250.
 - `distance_from_low_{N}d`: close / rolling_low - 1, N in 20, 60, 250.
 
 ### Risk
-- `volatility_{N}d`: sample standard deviation of daily simple returns over N observations * sqrt(252), N in 20, 60, 120, 250.
+- `volatility_{N}d`: sample standard deviation of daily simple returns over N observations * sqrt(252), N in 20, 60, 250.
 - `downside_volatility_{N}d`: sample standard deviation of negative daily returns over N observations * sqrt(252), N in 20, 60.
-- `max_drawdown_{N}d`: minimum drawdown from the running peak within the trailing N-observation window, N in 20, 60, 120, 250.
+- `max_drawdown_{N}d`: minimum drawdown from the running peak within the trailing N-observation window, N in 20, 60, 250.
 - `daily_amplitude`: (high - low) / previous close.
 - `gap_pct`: open / previous close - 1.
 
 ### Liquidity and trading activity
-- `amount_ma_{N}d` and `amount_median_{N}d`: rolling mean/median amount, N in 5, 20, 60.
-- `volume_ma_{N}d`: rolling mean volume, N in 20, 60.
+- `amount_ma_{N}d`: rolling mean amount, N in 20, 60.
+- `volume_ma_20d`: rolling mean volume over 20 observations.
 - `amount_ratio_20d_60d`: amount_ma_20d / amount_ma_60d; null if denominator is zero.
 - `zero_volume_days_20d`: count of zero-volume observations in trailing 20 observations.
 
