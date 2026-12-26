@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xuxiaozhou03.github.io/quant/schemas/backtest.schema.json",
+  "title": "Quant backtest compact output",
+  "type": "object",
+  "required": ["schema_version", "dataset", "fields", "data"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "dataset": { "enum": ["backtest_summary", "backtest_daily", "backtest_trades"] },
+    "run_id": { "type": "string" },
+    "fields": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "data": {
+      "type": "array",
+      "items": { "type": "array", "items": { "type": ["string", "number", "integer", "null"] } }
+    },
+    "config": { "type": "object" },
+    "universe": { "type": "object" }
+  },
+  "additionalProperties": false
+}
