@@ -113,6 +113,21 @@ try {
   assert.match(await missingFieldPage.locator("#app tbody").textContent(), /—/, "missing feature fields should render as unavailable, not zero");
   await missingFieldPage.close();
 
+  const provenancePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const versionedManifest = {
+    ...manifest,
+    datasets: { ...manifest.datasets, provenance_index: "provenance/index.json" }
+  };
+  await provenancePage.route("**/data/manifest.json", route => route.fulfill({ json: versionedManifest }));
+  await provenancePage.route("**/data/provenance/index.json", route => route.fulfill({
+    json: { schema_version: 1, stages: [{ stage: "backtest", source_commit: "test" }] }
+  }));
+  await provenancePage.goto(base, { waitUntil: "networkidle" });
+  await provenancePage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("市场总览"));
+  assert.ok(await provenancePage.locator("#provenance-link").isVisible(), "dashboard should expose provenance link when metadata exists");
+  assert.match(await provenancePage.locator("#provenance-link").getAttribute("href"), /provenance\\/index\\.json/);
+  await provenancePage.close();
+
   const failedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await failedPage.route("**/data/manifest.json", route => route.fulfill({ status: 503, body: "simulated manifest failure" }));
   await failedPage.goto(base, { waitUntil: "networkidle" });
@@ -133,7 +148,7 @@ try {
     status: "success",
     routes: ["overview", "etf-list", "etf-detail", "analysis", "backtest-list", "backtest-detail", "deep-link-refresh"],
     interactions: ["ETF search", "sorting", "pagination", "detail range", "analysis date range"],
-    edgeCases: ["empty ETF universe", "missing feature fields", "manifest load failure", "missing ETF detail asset"],
+    edgeCases: ["empty ETF universe", "missing feature fields", "manifest load failure", "missing ETF detail asset", "provenance index link"],
     mobile: "390x844 no horizontal overflow",
     pageErrors: pageErrors.length,
     failedDataRequests: failedDataRequests.length
