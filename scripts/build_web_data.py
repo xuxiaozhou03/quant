@@ -95,7 +95,7 @@ def build_market_leaders() -> dict[str, Any]:
                 continue
             by_date.setdefault(day, []).append({
                 "code": code, "name": etf.get("name"), "category_id": category_id,
-                "category_name": category_name, "return_1d": row.get("return_1d"),
+                "category_name": category_name, "category_parent_name": next((g["name"] for g in CATEGORY_GROUPS if g["id"] == category_id), "其他"), "return_1d": row.get("return_1d"),
                 "return_5d": row.get("return_5d"), "return_20d": row.get("return_20d"),
                 "return_60d": row.get("return_60d"), "return_1d_rank": row.get("return_1d_rank"),
                 "amount_ma_20d": row.get("amount_ma_20d"), "volatility_20d": row.get("volatility_20d"),
@@ -106,7 +106,8 @@ def build_market_leaders() -> dict[str, Any]:
         ordered = sorted(valid, key=lambda x: x["return_1d"])
         groups = {}
         for item in items:
-            g = groups.setdefault(item["category_id"], {"category_id":item["category_id"],"category_name":item["category_name"],"count":0,"advancers":0,"decliners":0,"returns":[],"amount":0.0,"amount_count":0})
+            key = item["category_id"] + ":" + item["category_name"]
+            g = groups.setdefault(key, {"category_id":item["category_id"],"category_parent_name":item["category_parent_name"],"category_name":item["category_name"],"count":0,"advancers":0,"decliners":0,"returns":[],"amount":0.0,"amount_count":0})
             g["count"] += 1
             value = item.get("return_1d")
             if isinstance(value, (int, float)):
@@ -147,6 +148,7 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
             "name": etf.get("name"),
             "category_id": classify_etf(etf)[0],
             "category_name": classify_etf(etf)[1],
+            "category_parent_name": next((g["name"] for g in CATEGORY_GROUPS if g["id"] == classify_etf(etf)[0]), "其他"),
             "scale": etf.get("scale"),
             "index_name": etf.get("index_name"),
             "index_code": index_code,
