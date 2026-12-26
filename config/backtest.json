@@ -8,7 +8,8 @@
     "holdings_count": 10,
     "weighting": "equal",
     "rebalance": "calendar_month_end",
-    "execution": "next_global_trading_date_open"
+    "execution": "next_global_trading_date_open",
+    "max_position_weight": 0.2
   },
   "portfolio": {
     "initial_capital": 1000000,
@@ -41,5 +42,10 @@
     "membership_mode": "current_filtered_universe_not_point_in_time",
     "etf_count_source": "data/etf/list.json",
     "minimum_history_observations": 0
+  },
+  "risk_controls": {
+    "enabled": false,
+    "max_gross_exposure": 1,
+    "drawdown_rules": []
   }
 }
