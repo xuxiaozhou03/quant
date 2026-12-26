@@ -25,8 +25,8 @@
 - 当前执行任务：运行新增 Playwright 浏览器 smoke test，覆盖页面路由、静态数据请求、ETF 搜索/排序/分页/详情区间、分析日期筛选、回测详情和深链接刷新，以及移动端布局；随后关闭阶段 8
 - 前置阶段：阶段 1–7 已完成
 - 当前进展：Pages 已成功部署，地址 https://xuxiaozhou03.github.io/quant/；用户已确认站点可正常打开、页面显示正常。部署运行 `51901835130` 的 build 与 deploy jobs 均成功，静态数据生成、manifest 引用校验、前端语法检查、Pages 配置和 artifact 上传均通过。部署日志确认 Pages 状态 `Reported success!`。
-- 当前进展：新增 `scripts/test_web_smoke.mjs`，并将 Playwright Chromium 浏览器 smoke test 接入 Pages 部署前 CI；覆盖总览、ETF 列表搜索/排序/分页、ETF 详情及区间切换、市场分析日期筛选、回测列表/详情、深链接刷新、移动端布局、JS 异常和静态数据请求失败。当前运行 `51903300388` 正在执行，需等结果后再更新验收状态。
-- 当前限制：用户确认线上页面显示正常；已通过已打开的线上回测详情深链接观察到实际静态数据成功加载。当前执行环境仍无法直接控制用户浏览器完成其他页面手动操作，因此以新增 CI 浏览器自动化补齐其余验证。部署本身已成功，不再存在 Pages 权限阻塞。
+- 当前进展：新增 `scripts/test_web_smoke.mjs`，并将 Playwright Chromium 浏览器 smoke test 接入 Pages 部署前 CI；覆盖总览、ETF 列表搜索/排序/分页、ETF 详情及区间切换、市场分析日期筛选、回测列表/详情、深链接刷新、移动端布局、JS 异常和静态数据请求失败。当前运行 `51903703613` 的 build job 已成功：Playwright 覆盖 7 个路由/页面场景、5 类交互、4 类边界/失败场景；442 只 ETF、13 个回测运行可加载，390×844 无横向溢出，0 个未捕获 JS 异常、0 个正常数据请求失败。Pages deploy job 正在执行，待部署完成后关闭阶段 8。
+- 当前限制：无已知功能阻塞。当前 build 与浏览器自动化验收通过，等待同一 run 的 Pages deploy job 完成后关闭阶段 8。
 
 ## 已完成阶段记录
 
@@ -43,6 +43,7 @@
 - 已创建纯静态前端 `web/index.html`、`web/styles.css`、`web/app.js`，包含市场总览、ETF 搜索/排序/分页、ETF 详情、市场分析和回测/组合展示。
 - 已创建 `scripts/build_web_data.py` 与 `scripts/validate_web_data.py`；manifest 和静态数据引用校验通过，442 只 ETF、13 组回测运行可被索引。
 - `node --check web/app.js` 已通过；GitHub Pages 部署 workflow 已创建。
+- 浏览器自动化：`scripts/test_web_smoke.mjs`；覆盖桌面/移动布局、主要路由和交互、空数据、缺失字段、加载失败。
 - 详细方案：`docs/web-dashboard.md`。
 
 
