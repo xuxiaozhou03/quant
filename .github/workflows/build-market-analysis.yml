@@ -6,6 +6,7 @@ on:
     paths:
       - "scripts/build_market_analysis.py"
       - "scripts/validate_market_analysis.py"
+      - "config/market_analysis.json"
       - ".github/workflows/build-market-analysis.yml"
       - "data/features/**"
       - "data/etf/list.json"
