@@ -1,0 +1,33 @@
+name: Test ETF collection transaction
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/collect_etf_data.py"
+      - "scripts/collection_transaction.py"
+      - "scripts/data_validation.py"
+      - "scripts/run_collector.py"
+      - "tests/test_collection_transaction.py"
+      - ".github/workflows/collect-etf-data.yml"
+      - ".github/workflows/test-collection-transaction.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate collection Python syntax
+        run: python -m py_compile scripts/collect_etf_data.py scripts/collection_transaction.py scripts/data_validation.py scripts/run_collector.py
+      - name: Run collection transaction and data validation tests
+        run: python -m unittest tests.test_collection_transaction tests.test_data_validation -v
