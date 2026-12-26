@@ -7,7 +7,7 @@
   "required": ["schema_version", "dataset", "fields", "data"],
   "properties": {
     "schema_version": { "const": 1 },
-    "dataset": { "enum": ["market_daily", "etf_latest"] },
+    "dataset": { "enum": ["market_daily", "etf_latest", "index_valuation_latest"] },
     "generated_at": { "type": "string", "format": "date-time" },
     "feature_date": { "type": "string", "format": "date" },
     "universe": {
