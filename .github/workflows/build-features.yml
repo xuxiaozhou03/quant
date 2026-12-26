@@ -54,5 +54,7 @@ jobs:
             echo "No feature changes."
           else
             git commit -m "data: update ETF features and market ranks"
+            git fetch origin main
+            git rebase origin/main
             git push
           fi
