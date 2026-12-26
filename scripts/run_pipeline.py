@@ -127,6 +127,8 @@ def execute(config: dict[str, Any], selected: list[str], *, force: bool = False,
                 if result.returncode:
                     stage_record["status"] = "failed"
                     stage_record["error"] = f"command exited with {result.returncode}"
+                    stage_record["finished_at"] = datetime.now(timezone.utc).isoformat()
+                    record["stages"].append(stage_record)
                     raise RuntimeError(f"{stage_id} failed: {' '.join(actual)}")
             stage_record["status"] = "success"
             stage_record["finished_at"] = datetime.now(timezone.utc).isoformat()
