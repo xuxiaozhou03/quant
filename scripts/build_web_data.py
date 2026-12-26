@@ -92,6 +92,24 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
             })
 
     status = read_json(OUTPUT / "status.json") if (OUTPUT / "status.json").is_file() else {}
+    provenance_index_path = OUTPUT / "provenance" / "index.json"
+    if (OUTPUT / "provenance").is_dir():
+        provenance_items = []
+        for provenance_path in sorted((OUTPUT / "provenance").glob("*.json")):
+            if provenance_path.name == "index.json":
+                continue
+            provenance = read_json(provenance_path)
+            provenance_items.append({
+                "stage": provenance.get("stage", provenance_path.stem),
+                "path": provenance_path.relative_to(OUTPUT).as_posix(),
+                "source_commit": provenance.get("source_commit"),
+                "generated_at": provenance.get("generated_at"),
+                "workflow": provenance.get("workflow"),
+            })
+        provenance_index_path.write_text(
+            json.dumps({"schema_version": 1, "stages": provenance_items}, ensure_ascii=False, separators=(",", ":")) + "\\n",
+            encoding="utf-8",
+        )
     feature_dates = [row.get("feature_date") for row in latest_by_code.values() if row.get("feature_date")]
     latest_feature_date = max(feature_dates) if feature_dates else None
     return {
@@ -121,6 +139,7 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
             "robustness_scenarios": "robustness/scenarios.json",
             "robustness_periods": "robustness/periods.json",
             "robustness_rolling_windows": "robustness/rolling_windows.json",
+            "provenance_index": "provenance/index.json" if provenance_index_path.is_file() else None,
         },
         "data_scope": {
             "backend": False,
@@ -161,6 +180,7 @@ def main() -> None:
         ("backtests", "backtests"),
         ("portfolio", "portfolio"),
         ("robustness", "robustness"),
+        ("provenance", "provenance"),
     ]:
         source_path = SOURCE / source
         if source_path.exists():
