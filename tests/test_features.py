@@ -25,6 +25,17 @@ class FeatureBuilderTests(unittest.TestCase):
         self.assertEqual(records["C"][0]["return_1d_rank"], 3)
         self.assertIsNone(records["D"][0]["return_1d_rank"])
 
+    def test_ranks_use_persisted_eight_decimal_precision(self):
+        records = {
+            "A": [{"date": "2026-01-02", "return_1d": 0.100000001}],
+            "B": [{"date": "2026-01-02", "return_1d": 0.100000002}],
+            "C": [{"date": "2026-01-02", "return_1d": 0.09}],
+        }
+        competition_ranks(records)
+        self.assertEqual(records["A"][0]["return_1d_rank"], 1)
+        self.assertEqual(records["B"][0]["return_1d_rank"], 1)
+        self.assertEqual(records["C"][0]["return_1d_rank"], 3)
+
     def test_rank_directions_for_risk_liquidity_and_valuation(self):
         records = {
             "A": [{
