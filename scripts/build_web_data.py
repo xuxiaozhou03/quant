@@ -162,8 +162,9 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
         index_code = etf.get("index_code")
         valuation_root = f"valuation/{index_code}" if index_code else None
         kline_path = OUTPUT / "klines" / f"{code}.json"
-        kline_rows = rows_by_fields(read_json(kline_path)) if kline_path.is_file() else []
-        latest_kline = kline_rows[-1] if kline_rows else {}
+        kline_obj = read_json(kline_path) if kline_path.is_file() else {}
+        kline_rows = kline_obj.get("data", [])
+        latest_kline = dict(zip(kline_obj.get("fields", []), kline_rows[-1])) if kline_rows else {}
         etfs.append({
             "code": code,
             "name": etf.get("name"),
