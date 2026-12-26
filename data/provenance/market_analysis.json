@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "stage": "market_analysis",
+  "generated_at": "2026-12-26T05:58:04.915035+00:00",
+  "source_commit": "86ec66bbac398ac953690585a511dccd32c31793",
+  "data_version": "86ec66bbac398ac953690585a511dccd32c31793",
+  "workflow": {
+    "repository": "xuxiaozhou03/quant",
+    "run_id": "51906012993",
+    "run_attempt": "1",
+    "run_url": "https://github.com/xuxiaozhou03/quant/actions/runs/51906012993"
+  },
+  "configs": [
+    {
+      "path": "config/market_analysis.json",
+      "sha256": "b9cdf4540c50137e044c255e9f30e83c19bc8ac10f05bc3d02b5e95af4f7b463"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "data/features",
+      "kind": "directory",
+      "file_count": 885,
+      "size_bytes": 305892888,
+      "file_listing_sha256": "74193c3d2bcc5702d4a52dea665d2935c3e58afc955e2bb1923f67fbb432285f"
+    },
+    {
+      "path": "data/etf/list.json",
+      "kind": "file",
+      "size_bytes": 38043,
+      "sha256": "8228fe4145b8696989de49aad7abf4af7f2b987357f197815c1e45bdf6f6bc61"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "data/analysis",
+      "kind": "directory",
+      "file_count": 4,
+      "size_bytes": 6864666,
+      "file_listing_sha256": "e663cd56f0d302b7400b2412b5fda1eb9b4a7ed137bce1e2457888d11878241f"
+    }
+  ]
+}
