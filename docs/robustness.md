@@ -22,7 +22,7 @@ Run the same monthly strategy with holdings counts 5, 10 and 20. For each, test:
 - Base cost: commission 0.03%/side, slippage 0.05%/side.
 - High cost: commission 0.05%/side, slippage 0.10%/side.
 
-All other rules remain unchanged. Report all nine combinations, not only the best result. Do not select a winning combination using the temporal holdout diagnostic.
+All other rules remain unchanged. Report all nine combinations, not only the best result. Do not select a winning combination using the temporal holdout diagnostic. In addition, run history-maturity sample filters requiring 252 and 756 ETF observations before an ETF can enter the signal cross-section; compare both with the unfiltered 0-observation baseline. This tests dependence on newer/shorter-history ETFs but does not remove current-universe survivorship bias.
 
 ## 4. Market-state segmentation
 
@@ -30,7 +30,7 @@ Group daily strategy returns by the date-level market state generated in stage 3
 
 ## 5. Rolling and subperiod stability
 
-Report calendar-year returns and drawdowns for the fixed baseline. Annual results are descriptive rolling diagnostics, not a re-optimized walk-forward strategy. A true walk-forward parameter-selection process is not claimed in v1 because the strategy is fixed and no training-time optimizer is used.
+Report calendar-year returns and drawdowns for the fixed baseline. Also calculate overlapping 756-trading-observation rolling windows, stepping forward 63 observations each time. These windows test temporal stability without re-optimizing parameters; they are rolling performance diagnostics, not a re-optimized walk-forward strategy. A true walk-forward parameter-selection process is not claimed in v1 because the strategy is fixed and no training-time optimizer is used.
 
 ## 6. Acceptance and rejection
 
