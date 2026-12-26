@@ -32,13 +32,17 @@ def read_dataset(path: Path, expected: str) -> tuple[dict[str, Any], list[dict[s
     return obj, rows
 
 
-def validate(run_dir: Path) -> dict[str, Any]:
-    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+def validate(run_dir: Path, config_override: dict[str, Any] | None = None) -> dict[str, Any]:
+    config = config_override if config_override is not None else json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     strategy = config["strategy"]
     costs = config["costs"]
     lot_size = int(config["execution"]["lot_size"])
-    if config["strategy"]["weighting"] != "equal" or config["strategy"]["rebalance"] != "calendar_month_end" or not config["strategy"]["lower_rank_is_stronger"]:
+    if config["strategy"]["weighting"] not in {"equal", "inverse_volatility", "inverse_downside_volatility"} or config["strategy"]["rebalance"] != "calendar_month_end" or not config["strategy"]["lower_rank_is_stronger"]:
         raise ValueError("unsupported strategy assumptions in configuration")
+    if not 0 < float(config["strategy"].get("max_position_weight", 1.0)) <= 1:
+        raise ValueError("invalid maximum position weight")
+    if not 0 <= float(config.get("risk_controls", {}).get("max_gross_exposure", 1.0)) <= 1:
+        raise ValueError("invalid maximum gross exposure")
     if float(config["costs"]["other_fee_rate_per_side"]) != 0 or float(config["costs"]["minimum_commission"]) != 0:
         raise ValueError("v1 engine does not support other fees or minimum commission")
     if lot_size < 1 or float(config["portfolio"]["initial_capital"]) <= 0:
@@ -72,7 +76,7 @@ def validate(run_dir: Path) -> dict[str, Any]:
             raise ValueError(f"invalid portfolio state at {day}")
         if abs(row["nav"] - row["equity"] / float(config["portfolio"]["initial_capital"])) > 1e-8:
             raise ValueError(f"NAV does not reconcile with equity at {day}")
-        if row["gross_exposure"] < -1e-8 or row["gross_exposure"] > 1 + 1e-8 or row["target_gross_exposure"] < 0 or row["target_gross_exposure"] > 1:
+        if row["gross_exposure"] < -1e-8 or row["gross_exposure"] > 1 + 1e-8 or row["target_gross_exposure"] < 0 or row["target_gross_exposure"] > float(config.get("risk_controls", {}).get("max_gross_exposure", 1.0)) + 1e-8:
             raise ValueError(f"gross exposure outside allowed range at {day}")
         if abs(row["gross_exposure"] + row["cash_weight"] - 1) > 1e-8:
             raise ValueError(f"gross exposure and cash weight do not sum to one at {day}")
