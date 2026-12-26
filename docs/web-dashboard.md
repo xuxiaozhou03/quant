@@ -80,3 +80,12 @@ Pages 部署前 CI 必须通过浏览器 smoke test。测试使用与线上相�
 ## 7. 研究版本追溯
 
 当仓库中存在 data/provenance/ 阶段元数据时，build_web_data.py 会复制元数据并生成 provenance/index.json。桌面端顶部、移动端页脚的“版本追溯”链接会在 manifest 声明该索引时显示，可查看各阶段生成时间、源 commit、配置指纹和 GitHub Actions run 信息。manifest.data_version 则标识当前 Pages 静态数据构建所使用的仓库 commit。
+
+## 8. 移动端产品改版（第一版）
+
+- 主导航调整为市场、ETF、研究、回测四个独立模块；页面以手机竖屏为主要设计目标。
+- 市场总览支持交易日期切换，使用市场日度统计和按日期构建的涨跌榜、细分类统计。
+- ETF 行情采用单行紧凑表格，显示最新收盘价、当日/阶段收益和成交额，支持细分类筛选、排序与 100/200/500 条分页。
+- ETF 分类由静态规则按 ETF 名称和跟踪指数分配唯一叶子分类；分类字典与规则见 `scripts/build_web_data.py`，审查后可进一步加入人工覆盖表。
+- 构建脚本额外生成 `market/daily_leaders.json`，每个交易日只保存涨跌幅前十、后十及细分类统计，避免复制整份 ETF 历史特征。
+- 完整产品口径、分类结构和已知限制见 `docs/mobile-product-design.md`。
