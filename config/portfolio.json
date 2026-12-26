@@ -11,35 +11,45 @@
       "weighting": "equal",
       "risk_measure": null,
       "drawdown_guard": [],
-      "volatility_target_annualized": null
+      "volatility_target_annualized": null,
+      "cost_profile": "base",
+      "max_turnover_per_rebalance": null
     },
     {
       "id": "portfolio_inverse_vol_top10",
       "weighting": "inverse_volatility",
       "risk_measure": "volatility_20d",
       "drawdown_guard": [],
-      "volatility_target_annualized": null
+      "volatility_target_annualized": null,
+      "cost_profile": "base",
+      "max_turnover_per_rebalance": null
     },
     {
       "id": "portfolio_inverse_downside_vol_top10",
       "weighting": "inverse_downside_volatility",
       "risk_measure": "downside_volatility_20d",
       "drawdown_guard": [],
-      "volatility_target_annualized": null
+      "volatility_target_annualized": null,
+      "cost_profile": "base",
+      "max_turnover_per_rebalance": null
     },
     {
       "id": "portfolio_risk_parity_top10",
       "weighting": "risk_parity",
       "risk_measure": null,
       "volatility_target_annualized": null,
-      "drawdown_guard": []
+      "drawdown_guard": [],
+      "cost_profile": "base",
+      "max_turnover_per_rebalance": null
     },
     {
       "id": "portfolio_vol_target_equal_top10",
       "weighting": "equal",
       "risk_measure": null,
       "volatility_target_annualized": 0.15,
-      "drawdown_guard": []
+      "drawdown_guard": [],
+      "cost_profile": "base",
+      "max_turnover_per_rebalance": null
     },
     {
       "id": "portfolio_equal_dd_guard_top10",
@@ -55,7 +65,9 @@
           "max_gross_exposure": 0.25
         }
       ],
-      "volatility_target_annualized": null
+      "volatility_target_annualized": null,
+      "cost_profile": "base",
+      "max_turnover_per_rebalance": null
     },
     {
       "id": "portfolio_inverse_vol_dd_guard_top10",
@@ -71,7 +83,54 @@
           "max_gross_exposure": 0.25
         }
       ],
-      "volatility_target_annualized": null
+      "volatility_target_annualized": null,
+      "cost_profile": "base",
+      "max_turnover_per_rebalance": null
+    },
+    {
+      "id": "portfolio_inverse_vol_top10_cost_low",
+      "weighting": "inverse_volatility",
+      "risk_measure": "volatility_20d",
+      "drawdown_guard": [],
+      "volatility_target_annualized": null,
+      "cost_profile": "low",
+      "max_turnover_per_rebalance": null
+    },
+    {
+      "id": "portfolio_inverse_vol_top10_cost_high",
+      "weighting": "inverse_volatility",
+      "risk_measure": "volatility_20d",
+      "drawdown_guard": [],
+      "volatility_target_annualized": null,
+      "cost_profile": "high",
+      "max_turnover_per_rebalance": null
+    },
+    {
+      "id": "portfolio_vol_target_equal_top10_cost_low",
+      "weighting": "equal",
+      "risk_measure": null,
+      "volatility_target_annualized": 0.15,
+      "drawdown_guard": [],
+      "cost_profile": "low",
+      "max_turnover_per_rebalance": null
+    },
+    {
+      "id": "portfolio_vol_target_equal_top10_cost_high",
+      "weighting": "equal",
+      "risk_measure": null,
+      "volatility_target_annualized": 0.15,
+      "drawdown_guard": [],
+      "cost_profile": "high",
+      "max_turnover_per_rebalance": null
+    },
+    {
+      "id": "portfolio_vol_target_turnover_cap_top10",
+      "weighting": "equal",
+      "risk_measure": null,
+      "volatility_target_annualized": 0.15,
+      "drawdown_guard": [],
+      "cost_profile": "base",
+      "max_turnover_per_rebalance": 0.5
     }
   ],
   "evaluation": {
@@ -90,5 +149,36 @@
       "average_top3_weight",
       "average_pairwise_correlation"
     ]
-  }
+  },
+  "cost_profiles": {
+    "low": {
+      "commission_rate_per_side": 0.0001,
+      "slippage_rate_per_side": 0.00025
+    },
+    "base": {
+      "commission_rate_per_side": 0.0003,
+      "slippage_rate_per_side": 0.0005
+    },
+    "high": {
+      "commission_rate_per_side": 0.0005,
+      "slippage_rate_per_side": 0.001
+    }
+  },
+  "splits": [
+    {
+      "id": "in_sample",
+      "start": "2010-07-30",
+      "end": "2018-12-31"
+    },
+    {
+      "id": "validation",
+      "start": "2019-01-01",
+      "end": "2022-12-31"
+    },
+    {
+      "id": "out_of_sample",
+      "start": "2023-01-01",
+      "end": "2026-12-25"
+    }
+  ]
 }
