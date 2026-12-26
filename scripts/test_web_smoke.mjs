@@ -125,7 +125,7 @@ try {
   await provenancePage.goto(base, { waitUntil: "networkidle" });
   await provenancePage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("市场总览"));
   assert.ok(await provenancePage.locator("#provenance-link").isVisible(), "dashboard should expose provenance link when metadata exists");
-  assert.match(await provenancePage.locator("#provenance-link").getAttribute("href"), /provenance\\/index\\.json/);
+  assert.ok((await provenancePage.locator("#provenance-link").getAttribute("href")).includes("provenance/index.json"));
   await provenancePage.close();
 
   const failedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
