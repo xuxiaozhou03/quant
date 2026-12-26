@@ -39,6 +39,7 @@ def validate() -> dict[str, int]:
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     _, scenarios = read_dataset(ROOT / "scenarios.json", "portfolio_scenarios")
     _, correlations = read_dataset(ROOT / "correlations.json", "portfolio_correlations")
+    _, periods = read_dataset(ROOT / "periods.json", "portfolio_periods")
     definitions = json.loads((ROOT / "definitions.json").read_text(encoding="utf-8"))
     expected_ids = {item["id"] for item in config["scenarios"]}
     if definitions.get("status") != "exploratory_portfolio_overlay_not_strategy_validation":
@@ -47,6 +48,9 @@ def validate() -> dict[str, int]:
         raise ValueError("portfolio scenario coverage mismatch")
     if definitions.get("scenario_count") != len(expected_ids):
         raise ValueError("portfolio scenario count metadata mismatch")
+    expected_period_ids = {item["id"] for item in config["splits"]}
+    if len(periods) != len(expected_ids) * len(expected_period_ids):
+        raise ValueError("portfolio period coverage mismatch")
     correlations_by_scenario: dict[str, list[dict[str, Any]]] = {}
     for row in correlations:
         if row["scenario_id"] not in expected_ids or row["holding_count"] < 0 or row["valid_pair_count"] < 0:
@@ -74,6 +78,14 @@ def validate() -> dict[str, int]:
             raise ValueError(f"{scenario_id}: risk measure mismatch")
         if run_config["strategy"].get("volatility_target_annualized") != scenario_row["volatility_target_annualized"]:
             raise ValueError(f"{scenario_id}: volatility target mismatch")
+        if run_config["strategy"].get("max_turnover_per_rebalance") != scenario_row["max_turnover_per_rebalance"]:
+            raise ValueError(f"{scenario_id}: turnover cap mismatch")
+        cost_profile = scenario_row["cost_profile"]
+        if cost_profile not in config["cost_profiles"]:
+            raise ValueError(f"{scenario_id}: unknown cost profile")
+        expected_costs = config["cost_profiles"][cost_profile]
+        if abs(run_config["costs"]["commission_rate_per_side"] - expected_costs["commission_rate_per_side"]) > 1e-12 or abs(run_config["costs"]["slippage_rate_per_side"] - expected_costs["slippage_rate_per_side"]) > 1e-12:
+            raise ValueError(f"{scenario_id}: cost profile mismatch")
         if bool(run_config.get("risk_controls", {}).get("enabled")) != bool(scenario_row["drawdown_guard"]):
             raise ValueError(f"{scenario_id}: drawdown guard mismatch")
         result = summary_rows[0]
@@ -101,7 +113,14 @@ def validate() -> dict[str, int]:
                 raise ValueError(f"{scenario_id}: unexpected average correlation")
         elif actual_corr is None or abs(actual_corr - expected_corr) > 1e-8:
             raise ValueError(f"{scenario_id}: average correlation mismatch")
-    return {"scenarios": len(scenarios), "correlation_observations": len(correlations)}
+    for scenario_id in expected_ids:
+        scenario_periods = [row for row in periods if row["scenario_id"] == scenario_id]
+        if {row["period"] for row in scenario_periods} != expected_period_ids:
+            raise ValueError(f"{scenario_id}: missing period split")
+        for row in scenario_periods:
+            if row["valid_days"] < 1 or row["max_drawdown"] > 1e-9:
+                raise ValueError(f"{scenario_id}: invalid period metrics")
+    return {"scenarios": len(scenarios), "correlation_observations": len(correlations), "period_rows": len(periods)}
 
 
 if __name__ == "__main__":
