@@ -124,6 +124,11 @@ if __name__ == "__main__":
     definitions = json.loads((ROOT / "metadata" / "analysis_definitions.json").read_text(encoding="utf-8"))
     if definitions.get("version") != 1:
         raise ValueError("unsupported analysis definitions version")
+    coverage = definitions.get("coverage", {})
+    if coverage.get("etf_latest_panel_rows") != panel or coverage.get("index_valuation_rows") != indexes:
+        raise ValueError("analysis coverage metadata does not match generated datasets")
+    if coverage.get("tracked_etfs_without_index_valuation_history") != coverage.get("etf_latest_panel_rows", 0) - indexes:
+        raise ValueError("index valuation coverage counts do not reconcile")
     config = json.loads(Path("config/market_analysis.json").read_text(encoding="utf-8"))
     if config.get("version") != 1 or definitions.get("configuration") != config:
         raise ValueError("analysis definitions do not match the versioned configuration")
