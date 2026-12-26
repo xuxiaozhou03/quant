@@ -143,6 +143,19 @@ def compute_target_weights(
     return weights
 
 
+def limit_trade_quantity(
+    quantity: float,
+    reference_price: float,
+    lot_size: int,
+    remaining_budget: float | None,
+) -> tuple[float, float | None]:
+    if remaining_budget is None:
+        return quantity, None
+    affordable = math.floor((max(0.0, remaining_budget) / reference_price) / lot_size) * lot_size
+    executed = min(quantity, float(affordable))
+    return executed, max(0.0, remaining_budget - executed * reference_price)
+
+
 def select_gross_exposure(prior_equity: float, peak_equity: float, risk_controls: dict[str, Any]) -> float:
     maximum = min(1.0, max(0.0, float(risk_controls.get("max_gross_exposure", 1.0))))
     if not risk_controls.get("enabled", False) or peak_equity <= 0:
