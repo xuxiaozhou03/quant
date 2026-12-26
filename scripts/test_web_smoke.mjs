@@ -85,12 +85,55 @@ try {
   }));
   assert.ok(dimensions.scroll <= dimensions.client + 1, `mobile layout overflows horizontally: ${JSON.stringify(dimensions)}`);
 
+  const emptyPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const emptyManifest = {
+    ...manifest,
+    universe: { ...manifest.universe, etf_count: 0 },
+    etfs: [],
+    backtests: []
+  };
+  await emptyPage.route("**/data/manifest.json", route => route.fulfill({ json: emptyManifest }));
+  await emptyPage.route("**/data/analysis/etf/latest.json", route => route.fulfill({ json: { fields: ["code"], data: [] } }));
+  await emptyPage.route("**/data/analysis/market/daily.json", route => route.fulfill({ json: { fields: ["date"], data: [] } }));
+  await emptyPage.route("**/data/analysis/index/valuation_latest.json", route => route.fulfill({ json: { fields: ["index_code"], data: [] } }));
+  await emptyPage.goto(base + "#/etfs", { waitUntil: "networkidle" });
+  await emptyPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 市场"));
+  assert.ok(await emptyPage.locator(".empty-state").count(), "empty ETF universe should show an empty state");
+  await emptyPage.close();
+
+  const missingFieldPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const sparseManifest = {
+    ...manifest,
+    etfs: manifest.etfs.slice(0, 1).map(item => ({ ...item, latest: { code: item.code } })),
+    universe: { ...manifest.universe, etf_count: 1 }
+  };
+  await missingFieldPage.route("**/data/manifest.json", route => route.fulfill({ json: sparseManifest }));
+  await missingFieldPage.goto(base + "#/etfs", { waitUntil: "networkidle" });
+  await missingFieldPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 市场"));
+  assert.match(await missingFieldPage.locator("#app tbody").textContent(), /—/, "missing feature fields should render as unavailable, not zero");
+  await missingFieldPage.close();
+
+  const failedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await failedPage.route("**/data/manifest.json", route => route.fulfill({ status: 503, body: "simulated manifest failure" }));
+  await failedPage.goto(base, { waitUntil: "networkidle" });
+  await failedPage.waitForFunction(() => document.querySelector("#app h2")?.textContent.includes("数据暂时无法加载"));
+  assert.match(await failedPage.locator("#app").textContent(), /读取数据失败/, "manifest load failure should be visible");
+  await failedPage.close();
+
+  const failedDetailPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await failedDetailPage.route(`**/data/klines/${firstCode}.json`, route => route.fulfill({ status: 404, body: "simulated missing kline" }));
+  await failedDetailPage.goto(base + "#/etfs/" + encodeURIComponent(firstCode), { waitUntil: "networkidle" });
+  await failedDetailPage.waitForFunction(() => document.querySelector("#app h2")?.textContent.includes("数据暂时无法加载"));
+  assert.match(await failedDetailPage.locator("#app").textContent(), /读取数据失败/, "missing detail asset should be visible");
+  await failedDetailPage.close();
+
   assert.deepEqual(pageErrors, [], "browser should not raise uncaught JavaScript errors");
-  assert.deepEqual(failedDataRequests, [], "static JSON requests should not fail");
+  assert.deepEqual(failedDataRequests, [], "normal static JSON requests should not fail");
   console.log(JSON.stringify({
     status: "success",
     routes: ["overview", "etf-list", "etf-detail", "analysis", "backtest-list", "backtest-detail", "deep-link-refresh"],
     interactions: ["ETF search", "sorting", "pagination", "detail range", "analysis date range"],
+    edgeCases: ["empty ETF universe", "missing feature fields", "manifest load failure", "missing ETF detail asset"],
     mobile: "390x844 no horizontal overflow",
     pageErrors: pageErrors.length,
     failedDataRequests: failedDataRequests.length
