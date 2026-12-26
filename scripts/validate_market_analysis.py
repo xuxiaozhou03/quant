@@ -124,4 +124,25 @@ if __name__ == "__main__":
     definitions = json.loads((ROOT / "metadata" / "analysis_definitions.json").read_text(encoding="utf-8"))
     if definitions.get("version") != 1:
         raise ValueError("unsupported analysis definitions version")
+    config = json.loads(Path("config/market_analysis.json").read_text(encoding="utf-8"))
+    if config.get("version") != 1 or definitions.get("configuration") != config:
+        raise ValueError("analysis definitions do not match the versioned configuration")
+    trend = config.get("trend", {})
+    risk = config.get("risk", {})
+    correlation_config = config.get("correlation", {})
+    strength = config.get("strength", {})
+    if trend.get("minimum_valid_etfs", 0) < 1:
+        raise ValueError("invalid trend minimum sample")
+    if not 0 <= trend.get("weak_advancing_ratio_lte", -1) < trend.get("strong_advancing_ratio_gte", 0) <= 1:
+        raise ValueError("invalid trend breadth thresholds")
+    if risk.get("lookback_market_dates", 0) < risk.get("minimum_valid_history", 1):
+        raise ValueError("invalid risk lookback configuration")
+    if not 0 <= risk.get("low_percentile_lte", -1) < risk.get("high_percentile_gte", 0) <= 100:
+        raise ValueError("invalid risk percentile thresholds")
+    if correlation_config.get("minimum_pairs", 0) < 2:
+        raise ValueError("invalid correlation minimum pairs")
+    if strength.get("rank_change_lookback_observations", 0) < 1 or strength.get("top_quintile_persistence_market_dates", 0) < 1:
+        raise ValueError("invalid ETF strength lookback configuration")
+    if not 0 < strength.get("top_quintile_fraction", 0) <= 1:
+        raise ValueError("invalid ETF top-quintile fraction")
     print(json.dumps({"status": "success", "market_dates": daily, "latest_etfs": panel, "index_valuations": indexes}, ensure_ascii=False))
