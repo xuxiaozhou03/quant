@@ -48,6 +48,18 @@ jobs:
         run: python scripts/validate_web_data.py
       - name: Validate front-end JavaScript syntax
         run: node --check web/app.js
+      - name: Install browser smoke-test runtime
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run local static-site browser smoke tests
+        run: |
+          python -m http.server 4173 --directory web > /tmp/quant-pages-http.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/test_web_smoke.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
