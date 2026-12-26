@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+import shutil
 import statistics
 import sys
 from collections import defaultdict
@@ -153,7 +155,8 @@ def calculate_etf(code: str, index_code: str, kline_obj: dict[str, Any]) -> list
             start = max(0, i - n + 1)
             h = [x for x in highs[start:i + 1] if x is not None]
             l = [x for x in lows[start:i + 1] if x is not None]
-            hi, lo = (max(h) if h else None), (min(l) if l else None)
+            complete = i + 1 >= n and len(h) == n and len(l) == n
+            hi, lo = (max(h) if complete else None), (min(l) if complete else None)
             item[f"price_high_{n}d"] = hi
             item[f"price_low_{n}d"] = lo
             item[f"price_position_{n}d"] = ((closes[i] - lo) / (hi - lo)) if closes[i] is not None and hi is not None and lo is not None and hi != lo else None
@@ -278,10 +281,14 @@ def build(force: bool = False) -> dict[str, int]:
 
     competition_ranks(records)
 
+    stage = DATA / ".features-build-tmp"
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir(parents=True)
     for etf in etfs:
         code = etf["code"]
         rows = records[code]
-        write_compact(FEATURES / "etf" / f"{code}.json", {"code": code, "index_code": etf["index_code"]}, FIELDS, rows)
+        write_compact(stage / "etf" / f"{code}.json", {"code": code, "index_code": etf["index_code"]}, FIELDS, rows)
 
     # Index features currently contain valuation histories only. Index price
     # features are intentionally omitted because raw index K-lines are absent.
@@ -304,7 +311,7 @@ def build(force: bool = False) -> dict[str, int]:
                 row[f"{lower}_zscore"] = expanding_zscore(history[kind], len(history[kind]) - 1)
             rows.append(row)
         index_fields = ["date"] + [f"{p}_{suffix}" for p in ("pe", "pb", "ps") for suffix in ("value", "percentile", "change_20d", "zscore")]
-        write_compact(FEATURES / "index" / f"{index_code}.json", {"index_code": index_code}, index_fields, rows)
+        write_compact(stage / "index" / f"{index_code}.json", {"index_code": index_code}, index_fields, rows)
         index_count += 1
 
     definitions = {
@@ -323,7 +330,23 @@ def build(force: bool = False) -> dict[str, int]:
         ],
         "technical_indicators": "MA/EMA/MACD/RSI/KDJ/Bollinger/ATR and parameterized indicators are calculated on demand, not persisted."
     }
-    write_compact(FEATURES / "metadata" / "feature_definitions.json", {}, ["version", "date_dimension", "longitudinal", "cross_sectional", "ranking", "windows", "annualization", "limitations", "technical_indicators"], [definitions])
+    metadata_path = stage / "metadata" / "feature_definitions.json"
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata_path.write_text(json.dumps(definitions, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+
+    # Promote only after every ETF, index and metadata file has been generated.
+    for group in ("etf", "index", "metadata"):
+        source_dir = stage / group
+        target_dir = FEATURES / group
+        target_dir.mkdir(parents=True, exist_ok=True)
+        staged_names = set()
+        for source_file in sorted(source_dir.glob("*.json")):
+            staged_names.add(source_file.name)
+            os.replace(source_file, target_dir / source_file.name)
+        for stale in target_dir.glob("*.json"):
+            if stale.name not in staged_names:
+                stale.unlink()
+    shutil.rmtree(stage, ignore_errors=True)
     return {"etfs": len(records), "indexes": index_count, "etf_feature_rows": sum(len(v) for v in records.values())}
 
 
