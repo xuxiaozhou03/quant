@@ -421,6 +421,8 @@ def run_backtest(
                         target_units[code] = float(units)
 
                 # Sell reductions and non-target tradable positions first.
+                turnover_cap = finite(strategy.get("max_turnover_per_rebalance"))
+                remaining_turnover_budget = prior_equity * turnover_cap if turnover_cap is not None else None
                 for code in list(positions):
                     open_price = open_prices.get(code)
                     if open_price is None:
@@ -429,6 +431,9 @@ def run_backtest(
                     desired_units = target_units.get(code, 0.0)
                     quantity = max(0.0, current_units - desired_units)
                     quantity = math.floor(quantity / lot_size) * lot_size
+                    quantity, remaining_turnover_budget = limit_trade_quantity(
+                        quantity, open_price, lot_size, remaining_turnover_budget,
+                    )
                     if quantity < lot_size:
                         continue
                     fill_price = open_price * (1 - slippage_rate)
@@ -463,6 +468,9 @@ def run_backtest(
                     cost_per_unit = fill_price * (1 + commission_rate)
                     affordable = math.floor((cash / cost_per_unit) / lot_size) * lot_size if cost_per_unit > 0 else 0
                     quantity = min(quantity_needed, affordable)
+                    quantity, remaining_turnover_budget = limit_trade_quantity(
+                        quantity, open_price, lot_size, remaining_turnover_budget,
+                    )
                     if quantity < lot_size:
                         continue
                     notional = quantity * fill_price
