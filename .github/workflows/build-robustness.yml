@@ -48,6 +48,8 @@ jobs:
         run: python scripts/run_robustness.py
       - name: Validate robustness outputs
         run: python scripts/validate_robustness.py
+      - name: Record reproducibility metadata
+        run: python scripts/write_provenance.py --stage robustness --output data/provenance/robustness.json --config config/robustness.json --config config/backtest.json --input data/backtests/momentum_top10_monthly_v1 --artifact data/robustness
       - name: Commit robustness results
         run: |
           git config user.name "github-actions[bot]"
