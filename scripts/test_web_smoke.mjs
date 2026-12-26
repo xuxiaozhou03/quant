@@ -13,13 +13,11 @@ page.on("response", response => {
     failedDataRequests.push({ status: response.status(), url: response.url() });
   }
 });
-const heading = () => page.locator("#app h1").first();
 const waitMarket = async () => page.waitForSelector(".market-date-bar");
-const waitHeading = async expected => {
-  await page.waitForFunction(value => document.querySelector("#app h1")?.textContent.includes(value), expected);
-};
+const waitContent = async selector => page.waitForSelector(selector);
 const waitDetail = async () => {
-  await page.waitForFunction(() => document.querySelector("#app h1") && !document.querySelector("#app .loading-state"));
+  await page.waitForSelector("#detail-range");
+  await page.waitForSelector("#detail-price-chart svg");
 };
 
 try {
@@ -61,8 +59,7 @@ try {
   }
 
   await page.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await waitHeading("ETF 行情");
-  assert.match(await heading().textContent(), /ETF 行情/);
+  await waitContent(".etf-toolbar");
   const manifest = await page.evaluate(async () => (await fetch("./data/manifest.json")).json());
   assert.ok(manifest.etfs.length > 0, "manifest should contain ETFs");
   const categoryByCode = Object.fromEntries(manifest.etfs.map(item => [item.code, [item.category_id, item.category_name]]));
@@ -104,25 +101,23 @@ try {
 
   await page.goto(base + "#/etfs/" + encodeURIComponent(firstCode), { waitUntil: "networkidle" });
   await waitDetail();
-  assert.ok((await heading().textContent()).length > 0, "ETF detail heading should render");
+  assert.ok(await page.locator(".page-actions .back-link").isVisible(), "ETF detail should retain its return link");
   await page.locator("#detail-range").selectOption("60");
   assert.ok(await page.locator("#detail-price-chart svg").count(), "ETF price chart should render");
   assert.ok(await page.locator("#detail-amount-chart svg").count(), "ETF amount chart should render");
 
   await page.goto(base + "#/research", { waitUntil: "networkidle" });
-  await waitHeading("研究");
-  assert.match(await heading().textContent(), /研究/);
+  await waitContent(".run-card");
   assert.ok(await page.locator(".run-card").count() >= 4, "research ideas should render independently");
 
   await page.goto(base + "#/backtests", { waitUntil: "networkidle" });
-  await waitHeading("回测与组合");
-  assert.match(await heading().textContent(), /回测与组合/);
+  await waitContent("a.run-card");
   const firstRun = page.locator("a.run-card").first();
   assert.ok(await firstRun.count(), "at least one backtest should be indexed");
   const runHref = await firstRun.getAttribute("href");
   await firstRun.click();
   await waitDetail();
-  assert.ok((await heading().textContent()).length > 0, "backtest detail should render");
+  assert.ok(await page.locator(".page-actions .back-link").isVisible(), "backtest detail should retain its return link");
   await page.reload({ waitUntil: "networkidle" });
   await waitDetail();
   assert.equal(new URL(page.url()).hash, runHref, "deep-link refresh should preserve the backtest route");
@@ -146,7 +141,7 @@ try {
   assert.ok(dimensions.scroll <= dimensions.client + 1, `mobile layout overflows horizontally: ${JSON.stringify(dimensions)}`);
 
   await page.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await waitHeading("ETF 行情");
+  await waitContent(".etf-toolbar");
   const mobileTable = page.locator(".quote-table");
   assert.equal(await mobileTable.locator("thead th").count(), 9, "mobile ETF table should expose all six return horizons");
   const tableDimensions = await page.locator(".quote-table-wrap").evaluate(el => ({client:el.clientWidth,scroll:el.scrollWidth}));
@@ -182,7 +177,7 @@ try {
   await emptyPage.route("**/data/analysis/market/daily.json", route => route.fulfill({ json: { fields: ["date"], data: [] } }));
   await emptyPage.route("**/data/analysis/index/valuation_latest.json", route => route.fulfill({ json: { fields: ["index_code"], data: [] } }));
   await emptyPage.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await emptyPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 行情"));
+  await emptyPage.waitForSelector(".empty-state");
   assert.ok(await emptyPage.locator(".empty-state").count(), "empty ETF universe should show an empty state");
   await emptyPage.close();
 
@@ -195,7 +190,7 @@ try {
   };
   await missingFieldPage.route("**/data/manifest.json", route => route.fulfill({ json: sparseManifest }));
   await missingFieldPage.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await missingFieldPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 行情"));
+  await missingFieldPage.waitForSelector(".quote-table tbody tr");
   assert.match(await missingFieldPage.locator("#app tbody").textContent(), /—/, "missing feature fields should render as unavailable, not zero");
   await missingFieldPage.close();
 
