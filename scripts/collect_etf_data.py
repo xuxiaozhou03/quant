@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect all eligible ETF research data with persistent task state."""
 from __future__ import annotations
-import json, os, sys, time, urllib.error, urllib.parse, urllib.request, subprocess, threading
+import json, os, sys, time, urllib.error, urllib.parse, urllib.request, threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -20,8 +20,6 @@ LAST_REQUEST_AT = 0.0
 REQUEST_LOCK = threading.Lock()
 STATUS_LOCK = threading.Lock()
 MAX_WORKERS = 6
-CHECKPOINT_EVERY = 5
-CHECKPOINT_INTERVAL_SECONDS = 120
 MAX_TASK_SECONDS = 1800
 FORCE = os.getenv("FORCE", "false").strip().lower() in ("1", "true", "yes", "on")
 
@@ -266,8 +264,8 @@ def collect_valuation(index_code: str, force: bool):
                     merged[x["date"]]=[x["date"],x["value"],x["historical_percentile"]]
                 rows=[merged[k] for k in sorted(merged)]
                 if rows:
-                    # Persist each successful series immediately; a later PE/PB/PS failure
-                    # must not prevent already-collected data from reaching the repository.
+                    # Persist into the transaction staging tree. The wrapper promotes
+                    # no collection data unless every required task succeeds.
                     save_json(valuation_path(index_code,kind),{"index_code":index_code,"valuation_type":kind,
                         "fields":["date","value","historical_percentile"],"data":rows})
                     outcomes[kind]="success"
@@ -288,29 +286,6 @@ def collect_valuation(index_code: str, force: bool):
         if isinstance(row,list) and row and row[0]]
     return state, {"series_status":outcomes,"last_success_date":max(dates) if dates else None,
         "series_points":points}
-
-def checkpoint_push(reason: str) -> None:
-    """Persist completed task files during the run so cancellation loses little work."""
-    try:
-        subprocess.run(["git","add","data/"],check=True,stdout=subprocess.DEVNULL)
-        staged=subprocess.run(["git","diff","--cached","--quiet"])
-        if staged.returncode == 0:
-            return
-        subprocess.run(["git","config","user.name","github-actions[bot]"],check=True)
-        subprocess.run(["git","config","user.email","41898282+github-actions[bot]@users.noreply.github.com"],check=True)
-        subprocess.run(["git","commit","-m",f"data: checkpoint ETF collection ({reason})"],check=True,
-                       stdout=subprocess.DEVNULL)
-        # Concurrency is serialized by the workflow. Rebase defensively in case
-        # the default branch moved between checkout and this checkpoint.
-        pushed=subprocess.run(["git","push"],capture_output=True,text=True)
-        if pushed.returncode:
-            subprocess.run(["git","pull","--rebase","origin",os.getenv("GITHUB_REF_NAME","main")],check=True)
-            subprocess.run(["git","push"],check=True)
-        print(f"Checkpoint pushed: {reason}",flush=True)
-    except Exception as exc:
-        # A checkpoint failure must not discard local results or stop other tasks.
-        print(f"WARNING checkpoint push failed ({reason}): {exc}",file=sys.stderr,flush=True)
-
 
 def run():
     OUT.mkdir(exist_ok=True)
@@ -347,9 +322,7 @@ def run():
             if key not in active and key!="etfs":
                 status["tasks"][key]["status"]="obsolete"
         write_status(status)
-        checkpoint_push("initialized")
         counts={"success":0,"partial":0,"empty":0,"failed":0,"skipped":0}
-        completed_since_checkpoint=0
         pending=[]
         for key,kind,code in tasks:
             old=status["tasks"].get(key,{})
@@ -378,7 +351,6 @@ def run():
                 print(f"Task finished: {key} elapsed={time.monotonic()-task_started:.1f}s",flush=True)
         # Mark each task running only when a worker actually starts it.
         print(f"Dispatching {len(pending)} tasks with max_workers={MAX_WORKERS}; resumed={resume_force}; checkpoint_every={CHECKPOINT_EVERY} tasks or {CHECKPOINT_INTERVAL_SECONDS}s",flush=True)
-        last_checkpoint=time.monotonic()
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             futures=[pool.submit(execute,t) for t in pending]
             for future in as_completed(futures):
@@ -395,19 +367,13 @@ def run():
                         else:
                             update_task(status,key,state,**details)
                     counts[state]+=1
-                completed_since_checkpoint+=1
-                print(f"Progress: {completed_since_checkpoint}/{len(pending)} newly completed in this run; counts={counts}",flush=True)
-                now_mono=time.monotonic()
-                if (completed_since_checkpoint % CHECKPOINT_EVERY == 0 or
-                        now_mono-last_checkpoint >= CHECKPOINT_INTERVAL_SECONDS):
-                    checkpoint_push(f"{completed_since_checkpoint}-tasks")
-                    last_checkpoint=time.monotonic()
+                completed_count=counts["success"]+counts["partial"]+counts["empty"]+counts["failed"]
+                print(f"Progress: {completed_count}/{len(pending)} newly completed in this run; counts={counts}",flush=True)
         report["task_counts"]=counts
         report["overall_status"]="passed" if counts["failed"]==0 and counts["partial"]==0 else "partial"
         status["active_run"]["completed"]=True
         status["active_run"]["finished_at"]=now_iso()
         write_status(status)
-        checkpoint_push("final")
         print(f"Collection complete: {counts}",flush=True)
         return 1 if counts["failed"]>0 or counts["partial"]>0 else 0
     except Exception as exc:
@@ -418,7 +384,5 @@ def run():
         report["finished_at"]=now_iso()
         save_json(OUT/"validation-report.json",report)
         write_status(status)
-        # On fatal errors, still push the ETF list/status and any completed files.
-        checkpoint_push("finally")
 
 if __name__=="__main__": raise SystemExit(run())
