@@ -116,7 +116,7 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
             "analysis_definitions": "analysis/metadata/analysis_definitions.json",
             "feature_definitions": "features/metadata/feature_definitions.json",
             "portfolio_scenarios": "portfolio/scenarios.json",
-            "portfolio_periods": "portfolio/periods.json",
+            "portfolio_periods": "portfolio/periods.json" if (OUTPUT / "portfolio" / "periods.json").is_file() else None,
             "portfolio_correlations": "portfolio/correlations.json",
             "robustness_scenarios": "robustness/scenarios.json",
             "robustness_periods": "robustness/periods.json",
