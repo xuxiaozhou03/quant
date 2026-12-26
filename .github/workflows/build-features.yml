@@ -1,0 +1,63 @@
+name: Build ETF features
+
+on:
+  workflow_run:
+    workflows: ["Collect ETF data"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild all historical features and rankings"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: etf-feature-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/build_features.py scripts/validate_features.py
+      - name: Run feature unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build daily features and full-market ranks
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" = "true" ]; then
+            python scripts/build_features.py --force
+          else
+            python scripts/build_features.py
+          fi
+      - name: Validate generated features
+        run: python scripts/validate_features.py
+      - name: Commit feature datasets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/features/
+          if git diff --cached --quiet; then
+            echo "No feature changes."
+          else
+            git commit -m "data: update ETF features and market ranks"
+            git push
+          fi
