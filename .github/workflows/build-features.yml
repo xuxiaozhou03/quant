@@ -6,12 +6,6 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-    inputs:
-      force:
-        description: "Rebuild all historical features and rankings"
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -43,11 +37,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Build daily features and full-market ranks
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" = "true" ]; then
-            python scripts/build_features.py --force
-          else
-            python scripts/build_features.py
-          fi
+          python scripts/build_features.py
       - name: Validate generated features
         run: python scripts/validate_features.py
       - name: Commit feature datasets
