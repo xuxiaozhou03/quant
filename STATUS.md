@@ -19,31 +19,16 @@
 
 ## 当前阶段
 
-**阶段 8：Web 展示与 GitHub Pages（已完成）**
+<badge color="success">已完成</badge> **项目全部 9 个阶段已完成。**
 
-- 阶段状态：已完成
-- 验收：用户确认线上站点可正常打开；Playwright Chromium 在 Pages 部署前对静态构建产物完成浏览器验收。
-- 覆盖：总览、ETF 列表/详情、市场分析、回测列表/详情；搜索、排序、分页、详情区间、日期筛选、深链接刷新；桌面与 390×844 移动布局；空 universe、缺失字段、manifest 503、详情资源 404。
-- 结果：442 只 ETF、13 个回测运行；7 个路由/页面场景、5 类交互和 5 类边界场景通过；移动端无横向溢出；0 个未捕获 JS 异常、0 个正常数据请求失败。
-- Pages 部署 run `51903703613` build 与 deploy jobs 均成功，Pages 日志确认 `Reported success!`；站点地址 https://xuxiaozhou03.github.io/quant/。
-- 浏览器测试：`scripts/test_web_smoke.mjs`；验收说明：`docs/web-dashboard.md`。
-
-## 当前阶段
-
-**阶段 9：研究流程固化与项目交付**
-
-- 阶段状态：进行中
-- 当前执行任务：等待特征构建及剩余研究阶段的 provenance 提交，验收 Pages 实际版本追溯索引；随后编写最终项目报告并完成交付验收。
-- 前置阶段：阶段 1–8 已完成
-- 当前进展：
-  - 已新增 config/pipeline.json 与 scripts/run_pipeline.py；默认只输出计划，显式 --execute 才运行，支持阶段范围、force、依赖输入检查、按阶段配置的命令超时和失败即停止；运行日志归档到 output/pipeline-runs/。
-  - 已新增 scripts/write_provenance.py；各研究工作流在结果提交前记录 source_commit/data_version、配置 SHA-256、输入/输出目录指纹和 GitHub Actions run 信息。当前已生成 market_analysis、backtest、signal_research、robustness、portfolio 五个阶段 provenance；features 正在重跑并提交。
-  - 修复采集流程的事务边界：所有数据写入隔离暂存目录；只有整批任务与最终校验通过才整体提升 data/。失败时不提交本轮成功数据，只更新失败状态；force 失败会把暂存成功任务重置为 pending。移除了中途 checkpoint commit，并禁止直接运行非事务 collector。
-  - 所有数据构建工作流的 Git push 增加 5 次 rebase/retry，处理并发 main 更新造成的 push race。
-  - 新增采集事务回滚/force 测试和 pipeline/provenance 测试；完整单元测试 56 项通过（run 51905698914），采集事务专项全套测试 55 项通过（run 51905252778）。
-  - 新增 docs/research-workflow.md、docs/data-dictionary.md、docs/maintenance.md，并更新 README 与 AGENTS.md。
-  - Pages 已改为监听数据工作流 workflow_run 完成事件；页面版本追溯链接已加入桌面 header 和移动 footer。Pages run 51905725692 build/deploy 成功，7 个路由、5 类交互、5 类边界场景通过，0 个页面 JS 异常和 0 个正常数据请求失败；含实际 provenance 索引的最终线上验收仍在执行。
-- 当前限制：各阶段 provenance 已接入，但完整阶段产物与线上索引仍在生成/验收中；尚未形成最终项目报告。
+- 最终交付报告：docs/project-final-report.md
+- 在线面板：https://xuxiaozhou03.github.io/quant/
+- 最新 Pages run：51906605703，build/deploy 均成功。
+- 浏览器验收：7 个页面/路由、5 类交互、5 类边界场景；桌面/移动布局通过，0 个 JS 异常、0 个正常数据请求失败；线上 manifest 实际包含 6 个 provenance 阶段记录。
+- 自动化测试：完整单元测试 56 项通过；采集事务回滚/force 逻辑和统一流水线/provenance 均有测试。
+- 已生成 features、market_analysis、signal_research、backtest、robustness、portfolio 六个阶段 provenance。
+- ETF 采集事务已改为整批原子提升；失败不提交部分成功数据。
+- 已知研究限制和维护事项见 docs/maintenance.md。
 
 ## 已完成阶段记录
 
@@ -57,12 +42,20 @@
 - 状态：已完成。
 
 ### 阶段 8：Web 展示与 GitHub Pages（已完成）
-- 已创建纯静态前端 `web/index.html`、`web/styles.css`、`web/app.js`，包含市场总览、ETF 搜索/排序/分页、ETF 详情、市场分析和回测/组合展示。
-- 已创建 `scripts/build_web_data.py` 与 `scripts/validate_web_data.py`；manifest 和静态数据引用校验通过，442 只 ETF、13 组回测运行可被索引。
-- `scripts/test_web_smoke.mjs` 的 Playwright Chromium 自动化覆盖 7 个页面/路由场景、5 类交互和 4 类边界场景；桌面/移动布局通过，0 个未捕获 JS 异常，0 个正常数据请求失败。
-- Pages run `51903703613` 的 build/deploy 均成功；部署日志确认 `Reported success!`。
+- 纯静态前端包含市场总览、ETF 搜索/排序/分页、ETF 详情、市场分析和回测/组合展示；无后端依赖。
+- 442 只 ETF、13 组回测运行进入静态数据 manifest。
+- Playwright Chromium 覆盖 7 个页面/路由、5 类交互、5 类边界场景；桌面与 390×844 移动布局通过，0 个 JS 异常、0 个正常数据请求失败。
+- 最新 Pages run `51906605703` build/deploy 均成功；实际 provenance 索引包含 6 个阶段。
 - 详细方案：`docs/web-dashboard.md`。
 
+### 阶段 9：研究流程固化与项目交付（已完成）
+- 统一配置与入口：`config/pipeline.json`、`scripts/run_pipeline.py`；支持阶段区间、依赖检查、force、命令超时、失败即停止和 JSON 运行日志。
+- 版本追溯：`scripts/write_provenance.py` 为 6 个研究阶段记录 source commit、配置 SHA-256、输入/输出指纹和 Actions run。
+- 采集安全：暂存区整批提交、失败回滚、force 失败不保留暂存成功状态；移除 checkpoint commit，所有数据 workflow 加入 5 次 push rebase/retry。
+- 测试：完整单元测试 56 项通过；采集事务和 pipeline/provenance 测试均纳入 CI。
+- 文档：README、数据字典、研究工作流、维护清单和最终项目报告齐备。
+- 最终报告：`docs/project-final-report.md`。
+- 状态：已完成。
 
 ### 计划审批
 - 用户于 2026-12-26 明确认可 TASK.md 中全部 9 个阶段、任务和验收标准。
