@@ -27,6 +27,24 @@ try {
   assert.equal(manifestResponse.status(), 200, "site entry should load");
   await waitMarket();
   assert.equal(await page.locator("#app .page-heading").count(), 0, "market overview should not render a redundant page heading");
+  const breadthColors = await page.locator(".breadth-bar").evaluate(el => ({
+    advancing: getComputedStyle(el.querySelector("span")).backgroundColor,
+    declining: getComputedStyle(el).backgroundColor
+  }));
+  assert.equal(breadthColors.advancing, "rgb(11, 139, 115)", "advancing breadth should use positive green");
+  assert.equal(breadthColors.declining, "rgb(192, 93, 88)", "declining breadth should use negative red");
+  const bottomOrder = await page.evaluate(async () => {
+    const manifest = await (await fetch("./data/manifest.json")).json();
+    const index = await (await fetch("./data/market/daily_leaders/index.json")).json();
+    const year = manifest.latest_feature_date.slice(0, 4);
+    const snapshots = await (await fetch("./data/" + index.years[year])).json();
+    const snapshot = snapshots.dates.find(item => item.date === manifest.latest_feature_date);
+    return {
+      expected: (snapshot?.bottom || []).slice(0, 8).map(item => item.name),
+      actual: [...document.querySelectorAll(".two-col section:nth-child(2) tbody tr a")].map(item => item.textContent)
+    };
+  });
+  assert.deepEqual(bottomOrder.actual, bottomOrder.expected, "market laggard table should preserve worst-first order");
   assert.match(await page.locator("#data-status-text").textContent(), /ETFs/);
   const marketHistory = await page.evaluate(async () => {
     const manifest = await (await fetch("./data/manifest.json")).json();
@@ -47,6 +65,22 @@ try {
   assert.match(await heading().textContent(), /ETF 行情/);
   const manifest = await page.evaluate(async () => (await fetch("./data/manifest.json")).json());
   assert.ok(manifest.etfs.length > 0, "manifest should contain ETFs");
+  const categoryByCode = Object.fromEntries(manifest.etfs.map(item => [item.code, [item.category_id, item.category_name]]));
+  for (const [code, category] of Object.entries({
+    "513330.SH": ["crossborder", "恒生互联网"],
+    "515450.SH": ["strategy", "红利低波"],
+    "562060.SH": ["strategy", "红利"],
+    "159188.SZ": ["strategy", "红利"],
+    "561380.SH": ["industry", "电网设备"],
+    "159387.SZ": ["industry", "新能源"],
+    "588170.SH": ["technology", "半导体"],
+    "513310.SH": ["crossborder", "中韩"],
+    "518880.SH": ["commodity", "黄金"],
+    "517520.SH": ["resources", "黄金股"],
+    "159985.SZ": ["commodity", "豆粕"]
+  })) {
+    assert.deepEqual(categoryByCode[code], category, `classification audit regression: ${code}`);
+  }
   let provenanceStageCount = 0;
   if (manifest.datasets.provenance_index) {
     assert.ok(await page.locator("#provenance-link").isVisible(), "real manifest should expose provenance link");
