@@ -72,6 +72,8 @@ def validate() -> dict[str, int]:
             raise ValueError(f"{scenario_id}: portfolio constraints mismatch")
         if run_config["strategy"].get("risk_measure") != scenario_row["risk_measure"]:
             raise ValueError(f"{scenario_id}: risk measure mismatch")
+        if run_config["strategy"].get("volatility_target_annualized") != scenario_row["volatility_target_annualized"]:
+            raise ValueError(f"{scenario_id}: volatility target mismatch")
         if bool(run_config.get("risk_controls", {}).get("enabled")) != bool(scenario_row["drawdown_guard"]):
             raise ValueError(f"{scenario_id}: drawdown guard mismatch")
         result = summary_rows[0]
