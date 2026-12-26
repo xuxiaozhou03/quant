@@ -80,7 +80,7 @@ try {
   }
   let provenanceStageCount = 0;
   if (manifest.datasets.provenance_index) {
-    assert.ok(await page.locator("#provenance-link").isVisible(), "real manifest should expose provenance link");
+    assert.ok(await page.locator("#provenance-footer-link").isVisible(), "real manifest should expose provenance link in the footer");
     const provenance = await page.evaluate(async path => (await fetch("./data/" + path)).json(), manifest.datasets.provenance_index);
     assert.ok(provenance.stages.length >= 4, "published provenance index should contain research stages");
     assert.ok(provenance.stages.some(item => item.stage === "backtest"), "provenance index should include backtest metadata");
