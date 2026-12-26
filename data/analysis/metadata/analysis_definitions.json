@@ -31,6 +31,12 @@
     "minimum_pairs": 30,
     "interpretation": "descriptive association, not causation or forecast"
   },
+  "valuation_return_relationship": {
+    "metric": "tracking-index PE/PB/PS historical percentile versus its representative ETF return_20d",
+    "alignment": "exact trading dates only; no forward fill",
+    "minimum_pairs": 30,
+    "interpretation": "historical correlation is descriptive, not causal or predictive"
+  },
   "risk": {
     "metric": "cross-sectional median of annualized volatility_20d",
     "lookback_market_dates": 252,
