@@ -1,5 +1,6 @@
 import sys
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -115,7 +116,7 @@ class BacktestTests(unittest.TestCase):
             self.assertAlmostEqual(actual, target, places=5)
 
     def test_volatility_estimator_uses_common_observations_up_to_signal_date(self):
-        dates = [f"2026-01-{i:02d}" for i in range(1, 41)]
+        dates = [(date(2026, 1, 1) + timedelta(days=i)).isoformat() for i in range(40)]
         returns = {
             "A": {day: (i - 20) / 1000 for i, day in enumerate(dates)},
             "B": {day: (20 - i) / 1500 for i, day in enumerate(dates)},
