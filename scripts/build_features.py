@@ -15,32 +15,23 @@ from typing import Any
 
 DATA = Path("data")
 FEATURES = DATA / "features"
-RETURN_WINDOWS = (1, 5, 10, 20, 60, 120, 250)
-RISK_WINDOWS = (20, 60, 120, 250)
+RETURN_WINDOWS = (1, 5, 20, 60, 120, 250)
+RISK_WINDOWS = (20, 60, 250)
 RANK_WINDOWS = (1, 5, 20, 60, 120, 250)
 FIELDS = [
     "date",
     *[f"return_{n}d" for n in RETURN_WINDOWS],
-    *[f"price_high_{n}d" for n in (20, 60, 250)],
-    *[f"price_low_{n}d" for n in (20, 60, 250)],
     *[f"price_position_{n}d" for n in (20, 60, 250)],
-    *[f"distance_from_high_{n}d" for n in (20, 60, 250)],
-    *[f"distance_from_low_{n}d" for n in (20, 60, 250)],
     *[f"volatility_{n}d" for n in RISK_WINDOWS],
     "downside_volatility_20d", "downside_volatility_60d",
     *[f"max_drawdown_{n}d" for n in RISK_WINDOWS],
     "daily_amplitude", "gap_pct",
-    *[f"amount_ma_{n}d" for n in (5, 20, 60)],
-    *[f"amount_median_{n}d" for n in (5, 20, 60)],
-    *[f"volume_ma_{n}d" for n in (20, 60)],
+    *[f"amount_ma_{n}d" for n in (20, 60)],
+    "volume_ma_20d",
     "amount_ratio_20d_60d", "zero_volume_days_20d",
     "pe_value", "pe_percentile", "pe_change_20d", "pe_zscore",
     "pb_value", "pb_percentile", "pb_change_20d", "pb_zscore",
     "ps_value", "ps_percentile", "ps_change_20d", "ps_zscore",
-    *[f"excess_return_{n}d" for n in (1, 5, 20, 60, 120, 250)],
-    *[f"tracking_error_{n}d" for n in (20, 60, 250)],
-    *[f"correlation_{n}d" for n in (20, 60, 250)],
-    "beta_60d", "beta_250d",
     *[f"return_{n}d_rank" for n in RANK_WINDOWS],
     *[f"volatility_{n}d_rank" for n in (20, 60, 250)],
     *[f"max_drawdown_{n}d_rank" for n in (20, 60, 250)],
@@ -163,11 +154,7 @@ def calculate_etf(code: str, index_code: str, kline_obj: dict[str, Any]) -> list
             l = [x for x in lows[start:i + 1] if x is not None]
             complete = i + 1 >= n and len(h) == n and len(l) == n
             hi, lo = (max(h) if complete else None), (min(l) if complete else None)
-            item[f"price_high_{n}d"] = hi
-            item[f"price_low_{n}d"] = lo
             item[f"price_position_{n}d"] = ((closes[i] - lo) / (hi - lo)) if closes[i] is not None and hi is not None and lo is not None and hi != lo else None
-            item[f"distance_from_high_{n}d"] = (closes[i] / hi - 1) if closes[i] is not None and hi not in (None, 0) else None
-            item[f"distance_from_low_{n}d"] = (closes[i] / lo - 1) if closes[i] is not None and lo not in (None, 0) else None
 
         for n in RISK_WINDOWS:
             window_returns = [x for x in returns[max(1, i - n + 1):i + 1] if x is not None]
@@ -184,13 +171,11 @@ def calculate_etf(code: str, index_code: str, kline_obj: dict[str, Any]) -> list
         item["daily_amplitude"] = (highs[i] - lows[i]) / previous if highs[i] is not None and lows[i] is not None and previous not in (None, 0) else None
         item["gap_pct"] = opens[i] / previous - 1 if opens[i] is not None and previous not in (None, 0) else None
 
-        for n in (5, 20, 60):
+        for n in (20, 60):
             aw = [x for x in amounts[max(0, i - n + 1):i + 1] if x is not None]
             item[f"amount_ma_{n}d"] = mean(aw) if len(aw) == n else None
-            item[f"amount_median_{n}d"] = statistics.median(aw) if len(aw) == n else None
-        for n in (20, 60):
-            vw = [x for x in volumes[max(0, i - n + 1):i + 1] if x is not None]
-            item[f"volume_ma_{n}d"] = mean(vw) if len(vw) == n else None
+        vw = [x for x in volumes[max(0, i - 19):i + 1] if x is not None]
+        item["volume_ma_20d"] = mean(vw) if len(vw) == 20 else None
         item["amount_ratio_20d_60d"] = safe_ratio(item["amount_ma_20d"], item["amount_ma_60d"])
         v20 = volumes[max(0, i - 19):i + 1]
         item["zero_volume_days_20d"] = sum(x == 0 for x in v20) if len(v20) == 20 and all(x is not None for x in v20) else None
@@ -208,15 +193,6 @@ def calculate_etf(code: str, index_code: str, kline_obj: dict[str, Any]) -> list
             if value is not None:
                 history.append(value)
 
-        # The current raw repository has no index daily K-line series. Keep
-        # ETF-vs-index return/tracking fields null until such source data exists.
-        for n in (1, 5, 20, 60, 120, 250):
-            item[f"excess_return_{n}d"] = None
-        for n in (20, 60, 250):
-            item[f"tracking_error_{n}d"] = None
-            item[f"correlation_{n}d"] = None
-        item["beta_60d"] = None
-        item["beta_250d"] = None
         out.append(item)
     return out
 
@@ -232,9 +208,6 @@ def competition_ranks(records: dict[str, list[dict[str, Any]]]) -> None:
         specs[f"amount_ma_{n}d"] = True
     for name in ("pe_percentile", "pb_percentile", "ps_percentile"):
         specs[name] = False
-    for n in (20, 60, 250):
-        specs[f"excess_return_{n}d"] = True
-        specs[f"tracking_error_{n}d"] = False
 
     by_date: dict[str, list[tuple[str, dict[str, Any]]]] = defaultdict(list)
     for code, rows in records.items():
@@ -261,7 +234,7 @@ def competition_ranks(records: dict[str, list[dict[str, Any]]]) -> None:
 
 def write_compact(path: Path, identity: dict[str, Any], fields: list[str], rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {**identity, "fields": fields, "data": [[row.get(k) for k in fields] for row in rows]}
+    payload = {**identity, "fields": fields, "data": [[round(row[k], 8) if isinstance(row.get(k), float) else row.get(k) for k in fields] for row in rows]}
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
     tmp.replace(path)
@@ -334,7 +307,7 @@ def build(force: bool = False) -> dict[str, int]:
         "limitations": [
             "The current ETF list is a current snapshot; historical ranks use today's tracked universe and are not guaranteed point-in-time universe ranks.",
             "Historical scale and premium rate are unavailable and are not backfilled.",
-            "Index daily K-lines are not present, so ETF-index excess return, tracking error, correlation and beta remain null.",
+            "Index daily K-lines are not present, so ETF-index excess return, tracking error, correlation and beta are not generated.",
             "No premium rate or turnover rate is inferred without source data."
         ],
         "technical_indicators": "MA/EMA/MACD/RSI/KDJ/Bollinger/ATR and parameterized indicators are calculated on demand, not persisted."
