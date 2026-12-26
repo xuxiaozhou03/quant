@@ -1,0 +1,400 @@
+#!/usr/bin/env python3
+"""Event-driven monthly ETF momentum baseline backtest."""
+from __future__ import annotations
+
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+from typing import Any
+
+DATA = Path("data")
+CONFIG_PATH = Path("config/backtest.json")
+
+
+def read_compact(path: Path) -> tuple[list[str], list[dict[str, Any]]]:
+    obj = json.loads(path.read_text(encoding="utf-8"))
+    fields, values = obj.get("fields"), obj.get("data")
+    if not isinstance(fields, list) or not isinstance(values, list):
+        raise ValueError(f"{path}: invalid compact dataset")
+    rows = []
+    for i, row in enumerate(values):
+        if not isinstance(row, list) or len(row) != len(fields):
+            raise ValueError(f"{path}: row {i} width mismatch")
+        rows.append(dict(zip(fields, row)))
+    return fields, rows
+
+
+def finite(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
+def safe_price(row: dict[str, Any] | None, field: str) -> float | None:
+    if row is None:
+        return None
+    value = finite(row.get(field))
+    return value if value is not None and value > 0 else None
+
+
+def month_end_dates(dates: list[str]) -> list[str]:
+    by_month: dict[str, str] = {}
+    for day in dates:
+        by_month[day[:7]] = day
+    return [by_month[key] for key in sorted(by_month)]
+
+
+def build_signal_schedule(
+    etfs: list[dict[str, Any]],
+    features_by_code: dict[str, dict[str, dict[str, Any]]],
+    market_dates: list[str],
+    holdings_count: int,
+) -> tuple[dict[str, tuple[str, list[str]]], str]:
+    positions = {day: i for i, day in enumerate(market_dates)}
+    schedule: dict[str, tuple[str, list[str]]] = {}
+    first_signal_date = None
+    for signal_date in month_end_dates(market_dates):
+        candidates = []
+        for etf in etfs:
+            code = str(etf["code"])
+            row = features_by_code.get(code, {}).get(signal_date)
+            rank = finite(row.get("return_20d_rank")) if row else None
+            if rank is not None:
+                candidates.append((rank, code))
+        candidates.sort(key=lambda item: (item[0], item[1]))
+        if len(candidates) < holdings_count:
+            continue
+        signal_index = positions[signal_date]
+        if signal_index + 1 >= len(market_dates):
+            continue
+        execution_date = market_dates[signal_index + 1]
+        schedule[execution_date] = (signal_date, [code for _, code in candidates])
+        if first_signal_date is None:
+            first_signal_date = signal_date
+    if first_signal_date is None:
+        raise ValueError("no month-end date has enough valid ETF momentum ranks")
+    return schedule, first_signal_date
+
+
+def sample_std(values: list[float]) -> float | None:
+    if len(values) < 2:
+        return None
+    return statistics.stdev(values)
+
+
+def compact_payload(dataset: str, fields: list[str], rows: list[list[Any]], **metadata: Any) -> dict[str, Any]:
+    return {"schema_version": 1, "dataset": dataset, **metadata, "fields": fields, "data": rows}
+
+
+def write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def run_backtest() -> dict[str, Any]:
+    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    strategy = config["strategy"]
+    portfolio_config = config["portfolio"]
+    costs = config["costs"]
+    execution = config["execution"]
+    holdings_count = int(strategy["holdings_count"])
+    lot_size = int(execution["lot_size"])
+    initial_capital = float(portfolio_config["initial_capital"])
+    commission_rate = float(costs["commission_rate_per_side"])
+    slippage_rate = float(costs["slippage_rate_per_side"])
+
+    _, etfs = read_compact(DATA / "etf" / "list.json")
+    features_by_code: dict[str, dict[str, dict[str, Any]]] = {}
+    klines_by_code: dict[str, dict[str, dict[str, Any]]] = {}
+    market_date_set: set[str] = set()
+    for etf in etfs:
+        code = str(etf["code"])
+        feature_path = DATA / "features" / "etf" / f"{code}.json"
+        kline_path = DATA / "klines" / f"{code}.json"
+        if not feature_path.is_file() or not kline_path.is_file():
+            continue
+        _, feature_rows = read_compact(feature_path)
+        _, kline_rows = read_compact(kline_path)
+        features_by_code[code] = {row["date"]: row for row in feature_rows}
+        klines_by_code[code] = {row["date"]: row for row in kline_rows}
+        market_date_set.update(klines_by_code[code])
+    market_dates = sorted(market_date_set)
+    if len(market_dates) < 2:
+        raise ValueError("not enough ETF market dates")
+
+    schedule, start_signal_date = build_signal_schedule(etfs, features_by_code, market_dates, holdings_count)
+    start_index = market_dates.index(start_signal_date)
+    dates = market_dates[start_index:]
+
+    # Initial benchmark reference closes are the latest available closes at the first signal date.
+    benchmark_previous_close: dict[str, float] = {}
+    for code, rows in klines_by_code.items():
+        available = [day for day in rows if day <= start_signal_date]
+        if not available:
+            continue
+        close = safe_price(rows[max(available)], "close")
+        if close is not None:
+            benchmark_previous_close[code] = close
+
+    cash = initial_capital
+    positions: dict[str, float] = {}
+    last_close: dict[str, float] = {}
+    previous_equity = initial_capital
+    benchmark_nav = 1.0
+    daily_rows: list[dict[str, Any]] = []
+    trades: list[dict[str, Any]] = []
+    total_commission = 0.0
+    total_slippage_cost = 0.0
+    total_turnover = 0.0
+    stale_valuation_days = 0
+
+    for date_index, day in enumerate(dates):
+        daily_reference_notional = 0.0
+        daily_commission = 0.0
+        daily_slippage = 0.0
+        schedule_item = schedule.get(day)
+        if schedule_item is not None:
+            signal_date, ranked_candidates = schedule_item
+            current_rows = {
+                code: rows.get(day)
+                for code, rows in klines_by_code.items()
+            }
+            tradable_targets = [
+                code for code in ranked_candidates
+                if safe_price(current_rows.get(code), "open") is not None
+            ][:holdings_count]
+
+            if tradable_targets:
+                equity_open = cash
+                frozen_value = 0.0
+                open_prices: dict[str, float | None] = {}
+                for code, units in positions.items():
+                    open_price = safe_price(current_rows.get(code), "open")
+                    open_prices[code] = open_price
+                    mark = open_price if open_price is not None else last_close.get(code, 0.0)
+                    equity_open += units * mark
+                    if open_price is None:
+                        frozen_value += units * mark
+                free_equity = max(0.0, equity_open - frozen_value)
+                target_value = free_equity / len(tradable_targets)
+                target_units: dict[str, float] = {}
+                for code in tradable_targets:
+                    open_price = safe_price(current_rows.get(code), "open")
+                    if open_price is None:
+                        continue
+                    units = math.floor((target_value / open_price) / lot_size) * lot_size
+                    if units >= lot_size:
+                        target_units[code] = float(units)
+
+                # Sell reductions and non-target tradable positions first.
+                for code in list(positions):
+                    open_price = open_prices.get(code)
+                    if open_price is None:
+                        continue
+                    current_units = positions.get(code, 0.0)
+                    desired_units = target_units.get(code, 0.0)
+                    quantity = max(0.0, current_units - desired_units)
+                    quantity = math.floor(quantity / lot_size) * lot_size
+                    if quantity < lot_size:
+                        continue
+                    fill_price = open_price * (1 - slippage_rate)
+                    notional = quantity * fill_price
+                    commission = notional * commission_rate
+                    slippage_cost = quantity * (open_price - fill_price)
+                    cash += notional - commission
+                    positions[code] = current_units - quantity
+                    if positions[code] < lot_size:
+                        positions.pop(code, None)
+                    daily_reference_notional += quantity * open_price
+                    daily_commission += commission
+                    daily_slippage += slippage_cost
+                    trades.append({
+                        "signal_date": signal_date, "date": day, "code": code, "side": "sell",
+                        "quantity": quantity, "reference_open": open_price, "fill_price": fill_price,
+                        "reference_notional": quantity * open_price, "fill_notional": notional,
+                        "commission": commission, "slippage_cost": slippage_cost,
+                        "reason": "monthly_rebalance",
+                    })
+
+                # Buy increases and new targets using remaining cash.
+                for code in tradable_targets:
+                    desired_units = target_units.get(code, 0.0)
+                    current_units = positions.get(code, 0.0)
+                    quantity_needed = max(0.0, desired_units - current_units)
+                    quantity_needed = math.floor(quantity_needed / lot_size) * lot_size
+                    open_price = safe_price(current_rows.get(code), "open")
+                    if quantity_needed < lot_size or open_price is None:
+                        continue
+                    fill_price = open_price * (1 + slippage_rate)
+                    cost_per_unit = fill_price * (1 + commission_rate)
+                    affordable = math.floor((cash / cost_per_unit) / lot_size) * lot_size if cost_per_unit > 0 else 0
+                    quantity = min(quantity_needed, affordable)
+                    if quantity < lot_size:
+                        continue
+                    notional = quantity * fill_price
+                    commission = notional * commission_rate
+                    slippage_cost = quantity * (fill_price - open_price)
+                    cash -= notional + commission
+                    positions[code] = positions.get(code, 0.0) + quantity
+                    daily_reference_notional += quantity * open_price
+                    daily_commission += commission
+                    daily_slippage += slippage_cost
+                    trades.append({
+                        "signal_date": signal_date, "date": day, "code": code, "side": "buy",
+                        "quantity": quantity, "reference_open": open_price, "fill_price": fill_price,
+                        "reference_notional": quantity * open_price, "fill_notional": notional,
+                        "commission": commission, "slippage_cost": slippage_cost,
+                        "reason": "monthly_rebalance",
+                    })
+
+        # Mark the portfolio at close. Missing closes use the last known close and are flagged.
+        stale_count = 0
+        for code in list(positions):
+            row = klines_by_code.get(code, {}).get(day)
+            close = safe_price(row, "close")
+            if close is not None:
+                last_close[code] = close
+            else:
+                stale_count += 1
+                if code not in last_close:
+                    open_price = safe_price(row, "open")
+                    if open_price is not None:
+                        last_close[code] = open_price
+        equity = cash + sum(units * last_close.get(code, 0.0) for code, units in positions.items())
+        if equity <= 0 or not math.isfinite(equity):
+            raise ValueError(f"portfolio equity invalid on {day}: {equity}")
+        daily_return = equity / previous_equity - 1 if previous_equity > 0 else 0.0
+        nav = equity / initial_capital
+        previous_equity = equity
+        stale_valuation_days += stale_count
+
+        # Equal-weight tracked-universe benchmark, using each ETF's next observed close.
+        benchmark_returns = []
+        for code, rows in klines_by_code.items():
+            row = rows.get(day)
+            close = safe_price(row, "close")
+            if close is None:
+                continue
+            previous_close = benchmark_previous_close.get(code)
+            if date_index > 0 and previous_close is not None and previous_close > 0:
+                benchmark_returns.append(close / previous_close - 1)
+            benchmark_previous_close[code] = close
+        benchmark_daily_return = statistics.fmean(benchmark_returns) if benchmark_returns else 0.0
+        if date_index > 0:
+            benchmark_nav *= 1 + benchmark_daily_return
+
+        turnover = daily_reference_notional / previous_equity if previous_equity > 0 else 0.0
+        # Use pre-close equity for daily turnover denominator; adjust for the current close below.
+        if date_index > 0 and daily_reference_notional:
+            prior_equity = equity / (1 + daily_return) if (1 + daily_return) != 0 else equity
+            turnover = daily_reference_notional / prior_equity if prior_equity > 0 else 0.0
+        total_turnover += turnover
+        total_commission += daily_commission
+        total_slippage_cost += daily_slippage
+        daily_rows.append({
+            "date": day,
+            "equity": equity,
+            "nav": nav,
+            "daily_return": daily_return,
+            "benchmark_daily_return": benchmark_daily_return if date_index > 0 else 0.0,
+            "benchmark_nav": benchmark_nav,
+            "cash": cash,
+            "holding_count": len(positions),
+            "stale_holding_count": stale_count,
+            "turnover": turnover,
+            "traded_reference_notional": daily_reference_notional,
+            "commission": daily_commission,
+            "slippage_cost": daily_slippage,
+        })
+
+    returns = [row["daily_return"] for row in daily_rows[1:]]
+    benchmark_total_return = benchmark_nav - 1
+    final_nav = daily_rows[-1]["nav"]
+    total_return = final_nav - 1
+    n_periods = len(returns)
+    annualized_return = (final_nav ** (252 / n_periods) - 1) if n_periods > 0 and final_nav > 0 else None
+    daily_std = sample_std(returns)
+    annualized_volatility = daily_std * math.sqrt(252) if daily_std is not None else None
+    sharpe = statistics.fmean(returns) / daily_std * math.sqrt(252) if daily_std and daily_std > 0 else None
+    peak = 1.0
+    max_drawdown = 0.0
+    for row in daily_rows:
+        peak = max(peak, row["nav"])
+        max_drawdown = min(max_drawdown, row["nav"] / peak - 1)
+    summary = {
+        "run_id": strategy["id"],
+        "strategy_name": strategy["name"],
+        "start_date": daily_rows[0]["date"],
+        "end_date": daily_rows[-1]["date"],
+        "trading_days": len(daily_rows),
+        "total_return": total_return,
+        "annualized_return": annualized_return,
+        "annualized_volatility": annualized_volatility,
+        "sharpe": sharpe,
+        "max_drawdown": max_drawdown,
+        "benchmark_total_return": benchmark_total_return,
+        "excess_total_return": total_return - benchmark_total_return,
+        "total_turnover": total_turnover,
+        "total_trades": len(trades),
+        "total_commission": total_commission,
+        "total_slippage_cost": total_slippage_cost,
+        "total_cost": total_commission + total_slippage_cost,
+        "final_equity": daily_rows[-1]["equity"],
+        "average_holding_count": statistics.fmean(row["holding_count"] for row in daily_rows),
+        "stale_valuation_days": stale_valuation_days,
+    }
+
+    run_id = strategy["id"]
+    out_dir = DATA / "backtests" / run_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    daily_fields = [
+        "date", "equity", "nav", "daily_return", "benchmark_daily_return", "benchmark_nav",
+        "cash", "holding_count", "stale_holding_count", "turnover",
+        "traded_reference_notional", "commission", "slippage_cost",
+    ]
+    trade_fields = [
+        "signal_date", "date", "code", "side", "quantity", "reference_open", "fill_price",
+        "reference_notional", "fill_notional", "commission", "slippage_cost", "reason",
+    ]
+    universe = {
+        "etf_count": len(etfs),
+        "membership_mode": "current_filtered_universe_not_point_in_time",
+    }
+    write_json(out_dir / "summary.json", compact_payload(
+        "backtest_summary", list(summary.keys()), [list(summary.values())],
+        run_id=run_id, config=config, universe=universe,
+    ))
+    write_json(out_dir / "daily.json", compact_payload(
+        "backtest_daily", daily_fields,
+        [[row.get(field) for field in daily_fields] for row in daily_rows],
+        run_id=run_id, universe=universe,
+    ))
+    write_json(out_dir / "trades.json", compact_payload(
+        "backtest_trades", trade_fields,
+        [[trade.get(field) for field in trade_fields] for trade in trades],
+        run_id=run_id, universe=universe,
+    ))
+    write_json(out_dir / "config.json", config)
+    return {
+        "run_id": run_id,
+        "start_date": daily_rows[0]["date"],
+        "end_date": daily_rows[-1]["date"],
+        "trading_days": len(daily_rows),
+        "trades": len(trades),
+        "total_return": total_return,
+        "benchmark_total_return": benchmark_total_return,
+        "max_drawdown": max_drawdown,
+    }
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps({"status": "success", **run_backtest()}, ensure_ascii=False))
+    except Exception as exc:
+        print(f"Backtest failed: {exc}", file=sys.stderr)
+        raise SystemExit(1)
