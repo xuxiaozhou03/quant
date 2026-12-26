@@ -52,7 +52,7 @@ CATEGORY_GROUPS = [
     {"id":"media","name":"传媒文化","children":["游戏","影视","传媒","出版","动漫","文化"]},
     {"id":"transport","name":"交通运输","children":["航空","机场","航运","港口","物流","交通运输"]},
     {"id":"strategy","name":"红利与策略","children":["红利低波","红利","低波","自由现金流","现金流","价值","成长","质量","动量","央企","国企"]},
-    {"id":"crossborder","name":"跨境市场","children":["恒生","港股","纳斯达克","纳指","标普","道琼斯","日经","日本","美国","欧洲","亚太","全球","中韩"]},
+    {"id":"crossborder","name":"跨境市场","children":["恒生科技","恒生医疗","港股通互联网","港股通创新药","港股通科技","港股红利","港股宽基","港股","纳斯达克","纳指","标普","道琼斯","日经","日本","美国","欧洲","亚太","全球","中韩"]},
     {"id":"commodity","name":"商品","children":["黄金","白银","豆粕","商品","有色商品","能源化工","原油","农产品"]},
     {"id":"bond","name":"债券","children":["短融","国债","地方债","政金债","信用债","可转债","利率债","债券"]},
     {"id":"currency","name":"货币","children":["货币"]},
@@ -71,7 +71,7 @@ def classify_etf(etf: dict[str, Any]) -> tuple[str, str]:
         return "currency", "货币"
     if any(k in text for k in ("恒生", "港股", "纳斯达克", "纳指", "标普", "道琼斯", "日经", "日本", "美国", "欧洲", "亚太", "全球", "中韩")):
         return "crossborder", next((c for c in CATEGORY_GROUPS[12]["children"] if c in text), "其他跨境")
-    if any(k in text for k in ("沪深300", "中证500", "中证1000", "中证2000", "上证50", "上证180", "中证800", "中证a500", "中证a50", "创业板", "科创50", "科创100", "北证50", "深证100", "上证指数")):
+    if any(k in text for k in ("沪深300", "中证500", "中证1000", "中证2000", "上证50", "上证180", "中证800", "中证a500", "中证a50", "创业板", "科创创业", "科创50", "科创100", "北证50", "深证100", "上证指数")):
         return "broad", next((c for c in CATEGORY_GROUPS[0]["children"] if c.lower() in text), "其他宽基")
     for group in CATEGORY_GROUPS[1:12]:
         hit = next((c for c in group["children"] if c.lower() in text), None)
