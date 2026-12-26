@@ -27,6 +27,13 @@ try {
   await waitHeading("市场总览");
   assert.match(await heading().textContent(), /市场总览/);
   assert.match(await page.locator("#data-status-text").textContent(), /ETFs/);
+  const marketHistory = await page.evaluate(async () => (await fetch("./data/market/daily_leaders.json")).json());
+  if (marketHistory.dates.length > 2) {
+    const historicalDate = marketHistory.dates[marketHistory.dates.length - 2].date;
+    await page.locator("#market-date").fill(historicalDate);
+    await page.locator("#market-date").dispatchEvent("change");
+    assert.equal(await page.locator("#market-date").inputValue(), historicalDate, "market overview should switch trading dates");
+  }
 
   await page.locator('a[href="#/etfs"]').first().click();
   await waitHeading("ETF 行情");
@@ -108,7 +115,7 @@ try {
   await emptyPage.route("**/data/analysis/market/daily.json", route => route.fulfill({ json: { fields: ["date"], data: [] } }));
   await emptyPage.route("**/data/analysis/index/valuation_latest.json", route => route.fulfill({ json: { fields: ["index_code"], data: [] } }));
   await emptyPage.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await emptyPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 市场"));
+  await emptyPage.waitForFunction(() => document.querySelector("#app h1")?.textContent.includes("ETF 行情"));
   assert.ok(await emptyPage.locator(".empty-state").count(), "empty ETF universe should show an empty state");
   await emptyPage.close();
 
