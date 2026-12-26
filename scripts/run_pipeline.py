@@ -54,6 +54,13 @@ def git_commit() -> str:
     return result.stdout.strip() if result.returncode == 0 else "unknown"
 
 
+def display_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.resolve().as_posix()
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -79,7 +86,7 @@ def execute(config: dict[str, Any], selected: list[str], *, force: bool = False,
         "started_at": started,
         "code_commit": commit,
         "pipeline_config": {
-            "path": str(config_path.resolve().relative_to(ROOT)),
+            "path": display_path(config_path),
             "sha256": sha256_file(config_path),
         },
         "selected_stages": selected,
