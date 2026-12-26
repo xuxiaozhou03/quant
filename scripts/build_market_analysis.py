@@ -445,6 +445,11 @@ def build() -> dict[str, int | str]:
         "configuration": CONFIG,
         "date_dimension": "Exact trading-date alignment; no forward fill.",
         "universe": universe,
+        "coverage": {
+            "etf_latest_panel_rows": len(panel_rows),
+            "index_valuation_rows": len(index_rows),
+            "tracked_etfs_without_index_valuation_history": len(etfs) - len(index_rows),
+        },
         "missing_values": "Nulls are excluded from each metric's valid sample denominator.",
         "return_windows": list(RETURN_WINDOWS),
         "trend": {
