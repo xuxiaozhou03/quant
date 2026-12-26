@@ -6,7 +6,7 @@
   "required": ["schema_version", "dataset", "fields", "data"],
   "properties": {
     "schema_version": { "const": 1 },
-    "dataset": { "enum": ["backtest_summary", "backtest_daily", "backtest_trades"] },
+    "dataset": { "enum": ["backtest_summary", "backtest_daily", "backtest_trades", "backtest_holdings"] },
     "run_id": { "type": "string" },
     "fields": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
     "data": {
