@@ -18,6 +18,7 @@ on:
       - "data/backtests/**"
       - "data/portfolio/**"
       - "data/robustness/**"
+      - "data/provenance/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
