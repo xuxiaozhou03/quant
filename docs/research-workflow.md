@@ -45,7 +45,7 @@ research
 | 组合研究 | build-portfolio.yml | 基线回测、组合/回测配置 | data/portfolio、data/backtests/portfolio_* |
 | Pages | deploy-pages.yml | 前端、分析/回测/组合静态数据 | GitHub Pages |
 
-测试工作流与构建工作流分离：特征、市场分析、策略研究、采集事务、统一流水线均有独立测试入口。相关工作流支持手动运行或按输入文件变更触发。
+测试工作流与构建工作流分离：特征、市场分析、策略研究、采集事务、统一流水线均有独立测试入口。相关工作流支持手动运行或按输入文件变更触发。Pages 除手动/代码 push 外，还监听上述数据工作流的 workflow_run 完成事件；这是因为由 GITHUB_TOKEN 推送的数据提交不会再次触发普通 push workflow。
 
 ## 3. 统一本地入口
 
