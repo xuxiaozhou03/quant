@@ -73,7 +73,7 @@ class FeatureBuilderTests(unittest.TestCase):
         self.assertAlmostEqual(last["return_1d"], closes[-1] / closes[-2] - 1)
         self.assertAlmostEqual(last["return_5d"], closes[-1] / closes[-6] - 1)
         self.assertAlmostEqual(last["return_20d"], closes[-1] / closes[0] - 1)
-        self.assertAlmostEqual(last["price_position_20d"], (closes[-1] - 99) / (120 - 99))
+        self.assertAlmostEqual(last["price_position_20d"], (closes[-1] - 100) / (120 - 100))
         self.assertAlmostEqual(last["volatility_20d"], expected_volatility)
         self.assertAlmostEqual(last["max_drawdown_20d"], 110 / 119 - 1)
         self.assertAlmostEqual(last["amount_ma_20d"], expected_amount_ma)
