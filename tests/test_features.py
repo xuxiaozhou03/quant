@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_features import competition_ranks, rolling_max_drawdown, safe_ratio
+from build_features import competition_ranks, rolling_max_drawdown, safe_ratio, update_zscore
 
 
 class FeatureBuilderTests(unittest.TestCase):
@@ -26,6 +26,15 @@ class FeatureBuilderTests(unittest.TestCase):
     def test_safe_ratio(self):
         self.assertIsNone(safe_ratio(1, 0))
         self.assertEqual(safe_ratio(4, 2), 2)
+
+    def test_expanding_zscore_uses_only_valid_observations(self):
+        state = [0.0, 0.0, 0.0]
+        self.assertIsNone(update_zscore(None, state))
+        result = None
+        for value in range(1, 61):
+            result = update_zscore(float(value), state)
+        self.assertIsNotNone(result)
+        self.assertEqual(state[0], 60)
 
 
 if __name__ == "__main__":
