@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_backtest import build_signal_schedule, compute_target_weights, covariance_matrix, estimate_portfolio_volatility, month_end_dates, risk_parity_weights, safe_price, select_gross_exposure
+from run_backtest import build_signal_schedule, compute_target_weights, covariance_matrix, estimate_portfolio_volatility, limit_trade_quantity, month_end_dates, risk_parity_weights, safe_price, select_gross_exposure
 
 
 class BacktestTests(unittest.TestCase):
@@ -127,6 +127,14 @@ class BacktestTests(unittest.TestCase):
         )
         self.assertIsNotNone(estimated)
         self.assertGreater(estimated, 0)
+
+    def test_turnover_cap_respects_lot_size_and_remaining_budget(self):
+        quantity, remaining = limit_trade_quantity(1000, 10.0, 100, 5500.0)
+        self.assertEqual(quantity, 500)
+        self.assertEqual(remaining, 500.0)
+        uncapped, no_budget = limit_trade_quantity(1000, 10.0, 100, None)
+        self.assertEqual(uncapped, 1000)
+        self.assertIsNone(no_budget)
 
     def test_invalid_or_non_positive_execution_price_is_not_tradable(self):
         self.assertIsNone(safe_price(None, "open"))
