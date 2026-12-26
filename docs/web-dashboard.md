@@ -40,7 +40,8 @@ Manifest 包含数据版本、生成时间、最新特征日期、ETF universe �
 2. 运行 `scripts/build_web_data.py`，生成静态数据副本和 manifest。
 3. 运行 `scripts/validate_web_data.py`，检查 manifest 引用的文件是否齐全。
 4. 使用 `node --check` 验证前端 JavaScript 语法。
-5. 上传 `web/` 为 Pages artifact 并部署。
+5. 运行 `scripts/test_web_smoke.mjs`，使用 Playwright Chromium 启动本地静态站点，覆盖总览/ETF/分析/回测路由、搜索排序分页、详情区间、日期筛选、回测深链接刷新、桌面/移动端布局，以及空 universe、缺失字段、manifest 失败和详情资源 404。
+6. 上传 `web/` 为 Pages artifact 并部署。
 
 首次启用时，在 GitHub 仓库 Settings → Pages 将 Build and deployment 的 Source 设为 GitHub Actions。部署成功后站点地址为：
 
@@ -55,3 +56,22 @@ Manifest 包含数据版本、生成时间、最新特征日期、ETF universe �
 - 大表格分页，避免一次渲染整个 ETF universe。
 - 前端不依赖外部图表 CDN，图表由本地 SVG 绘制。
 - 数据发布和站点部署串行执行，避免并发部署覆盖。
+
+
+## 6. 浏览器自动化验收
+
+Pages 部署前 CI 必须通过浏览器 smoke test。测试使用与线上相同的静态构建产物，不连接后端或外部数据服务。
+
+覆盖范围：
+- 页面：市场总览、ETF 列表/详情、市场分析、回测列表/详情。
+- 交互：ETF 搜索、排序、分页、详情历史区间、分析日期范围、回测详情导航。
+- 路由：回测详情 hash 深链接刷新后保持当前页面。
+- 视口：桌面布局与 390×844 移动视口；移动页面不得出现横向溢出。
+- 数据健壮性：空 ETF universe、特征字段缺失、manifest 请求失败、ETF 详情静态文件 404。
+- 运行质量：捕获未处理 JavaScript 异常和正常场景下失败的静态数据请求。
+
+运行命令（CI 环境需先安装 Playwright Chromium 并启动本地静态文件服务器）：
+
+`node scripts/test_web_smoke.mjs`
+
+最近一次 smoke test 覆盖 442 只 ETF、13 个回测运行；7 个页面/路由场景、5 类交互和 4 类异常/边界场景均通过，未发现页面异常或正常数据请求失败。
