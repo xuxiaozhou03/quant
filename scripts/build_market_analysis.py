@@ -442,20 +442,21 @@ def build() -> dict[str, int | str]:
     definitions = {
         "version": 1,
         "feature_definition_version": 1,
+        "configuration": CONFIG,
         "date_dimension": "Exact trading-date alignment; no forward fill.",
         "universe": universe,
         "missing_values": "Nulls are excluded from each metric's valid sample denominator.",
         "return_windows": list(RETURN_WINDOWS),
         "trend": {
             "minimum_valid_etfs": MIN_TREND_SAMPLE,
-            "strong_median_return_20d_gt": 0,
+            "strong_median_return_20d_gt": float(CONFIG["trend"]["strong_median_return_20d_gt"]),
             "strong_advancing_ratio_gte": STRONG_BREADTH,
-            "weak_median_return_20d_lt": 0,
+            "weak_median_return_20d_lt": float(CONFIG["trend"]["weak_median_return_20d_lt"]),
             "weak_advancing_ratio_lte": WEAK_BREADTH,
         },
         "strength": {
-            "rank_change_5d": "rank 5 ETF trading observations earlier minus current rank; positive means rank improved",
-            "momentum_change_5d": "current return_20d minus return_20d five ETF trading observations earlier",
+            "rank_change_5d": f"rank {RANK_CHANGE_LOOKBACK} ETF trading observations earlier minus current rank; positive means rank improved",
+            "momentum_change_5d": f"current return_20d minus return_20d {RANK_CHANGE_LOOKBACK} ETF trading observations earlier",
             "top_quintile_persistence": f"count of the latest {PERSISTENCE_LOOKBACK} market dates where return_20d rank is in the top {TOP_QUINTILE_FRACTION:.0%} of valid ETFs",
         },
         "risk_return_relationship": {
@@ -466,7 +467,7 @@ def build() -> dict[str, int | str]:
         "valuation_return_relationship": {
             "metric": "tracking-index PE/PB/PS historical percentile and 20-day change versus its representative ETF return_20d",
             "alignment": "exact trading dates only; no forward fill",
-            "minimum_pairs": MIN_TREND_SAMPLE,
+            "minimum_pairs": MIN_CORRELATION_PAIRS,
             "interpretation": "historical correlation is descriptive, not causal or predictive",
         },
         "risk": {
