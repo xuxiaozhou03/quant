@@ -1,0 +1,69 @@
+name: Build robustness analysis
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/run_robustness.py"
+      - "scripts/validate_robustness.py"
+      - "tests/test_robustness.py"
+      - "config/robustness.json"
+      - "config/backtest.json"
+      - "scripts/run_backtest.py"
+      - "data/backtests/momentum_top10_monthly_v1/**"
+      - "data/features/etf/**"
+      - "data/klines/**"
+      - "data/analysis/market/daily.json"
+      - ".github/workflows/build-robustness.yml"
+  workflow_run:
+    workflows: ["Build backtest"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: robustness-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/run_backtest.py scripts/run_robustness.py scripts/validate_robustness.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Run robustness scenarios
+        run: python scripts/run_robustness.py
+      - name: Validate robustness outputs
+        run: python scripts/validate_robustness.py
+      - name: Commit robustness results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/robustness/
+          if git diff --cached --quiet; then
+            echo "No robustness result changes."
+          else
+            git commit -m "research: update robustness diagnostics"
+            git fetch origin main
+            git rebase origin/main
+            git push
+          fi
