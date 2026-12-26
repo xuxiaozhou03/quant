@@ -102,7 +102,7 @@ def run_portfolio_scenarios() -> dict[str, Any]:
     common_start_date = base_daily[0]["date"]
     returns, dates_by_code = load_return_series()
     scenario_fields = [
-        "scenario_id", "weighting", "risk_measure", "drawdown_guard", "holdings_count",
+        "scenario_id", "weighting", "risk_measure", "volatility_target_annualized", "drawdown_guard", "holdings_count",
         "max_position_weight", "total_return", "annualized_return", "annualized_volatility",
         "sharpe", "max_drawdown", "benchmark_total_return", "excess_total_return",
         "total_turnover", "total_trades", "total_cost", "average_gross_exposure",
@@ -120,6 +120,8 @@ def run_portfolio_scenarios() -> dict[str, Any]:
         strategy["holdings_count"] = int(portfolio["holdings_count"])
         strategy["weighting"] = scenario["weighting"]
         strategy["risk_measure"] = scenario.get("risk_measure")
+        strategy["volatility_target_annualized"] = scenario.get("volatility_target_annualized")
+        strategy["risk_lookback_observations"] = int(portfolio["evaluation"]["correlation_lookback_observations"])
         strategy["max_position_weight"] = float(portfolio["max_position_weight"])
         risk_rules = scenario.get("drawdown_guard", [])
         config["risk_controls"] = {
@@ -154,7 +156,7 @@ def run_portfolio_scenarios() -> dict[str, Any]:
         ]) if scenario_correlations else 0.0
         scenario_rows.append([
             scenario["id"], scenario["weighting"], scenario.get("risk_measure"),
-            1 if risk_rules else 0, strategy["holdings_count"],
+            scenario.get("volatility_target_annualized"), 1 if risk_rules else 0, strategy["holdings_count"],
             strategy["max_position_weight"], result["total_return"], result["annualized_return"],
             result["annualized_volatility"], result["sharpe"], result["max_drawdown"],
             result["benchmark_total_return"], result["excess_total_return"],
