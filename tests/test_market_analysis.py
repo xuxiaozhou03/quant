@@ -90,9 +90,9 @@ class MarketAnalysisTests(unittest.TestCase):
         start = date(2026, 1, 1)
         for i in range(30):
             day = (start + timedelta(days=i)).isoformat()
-            index_data.append([day, 10 + i, float(i), 0.01, 0.1,
-                               1 + i / 100, float(i), 0.01, 0.1,
-                               2 + i / 100, float(i), 0.01, 0.1])
+            index_data.append([day, 10 + i, float(i), float(i) / 1000, 0.1,
+                               1 + i / 100, float(i), float(i) / 1000, 0.1,
+                               2 + i / 100, float(i), float(i) / 1000, 0.1])
             etf_rows.append({"date": day, "return_20d": float(i) / 100})
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -104,7 +104,9 @@ class MarketAnalysisTests(unittest.TestCase):
         self.assertEqual(result["valuation_level"], "tracking_index")
         self.assertEqual(result["feature_date"], (start + timedelta(days=29)).isoformat())
         self.assertEqual(result["pe_percentile_return_20d_pair_count"], 30)
+        self.assertEqual(result["pe_change_20d_return_20d_pair_count"], 30)
         self.assertAlmostEqual(result["pe_percentile_return_20d_correlation"], 1.0)
+        self.assertAlmostEqual(result["pe_change_20d_return_20d_correlation"], 1.0)
         self.assertAlmostEqual(result["pb_percentile_return_20d_correlation"], 1.0)
         self.assertAlmostEqual(result["ps_percentile_return_20d_correlation"], 1.0)
 
