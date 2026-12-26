@@ -9,7 +9,7 @@ import os
 import shutil
 import statistics
 import sys
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
@@ -101,14 +101,19 @@ def rolling_max_drawdown(closes: list[float]) -> float | None:
     return worst if valid else None
 
 
-def expanding_zscore(values: list[float], end: int, min_obs: int = 60) -> float | None:
-    sample = [v for v in values[:end + 1] if v is not None]
-    if len(sample) < min_obs:
+def update_zscore(value: float | None, state: list[float], min_obs: int = 60) -> float | None:
+    if value is None:
         return None
-    deviation = std(sample)
-    if deviation in (None, 0):
+    count, average, m2 = state
+    count += 1
+    delta = value - average
+    average += delta / count
+    m2 += delta * (value - average)
+    state[:] = [count, average, m2]
+    if count < min_obs:
         return None
-    return (sample[-1] - statistics.fmean(sample)) / deviation
+    deviation = math.sqrt(m2 / (count - 1))
+    return (value - average) / deviation if deviation else None
 
 
 def valuation_map(index_code: str) -> dict[str, dict[str, dict[str, float | None]]]:
@@ -144,7 +149,8 @@ def calculate_etf(code: str, index_code: str, kline_obj: dict[str, Any]) -> list
         returns.append(safe_ratio(closes[i], closes[i - 1]) - 1 if closes[i] is not None and closes[i - 1] not in (None, 0) else None)
 
     vals = valuation_map(index_code)
-    val_history: dict[str, list[float | None]] = {k: [] for k in ("PE", "PB", "PS")}
+    val_history: dict[str, deque[float]] = {k: deque(maxlen=20) for k in ("PE", "PB", "PS")}
+    val_stats: dict[str, list[float]] = {k: [0.0, 0.0, 0.0] for k in ("PE", "PB", "PS")}
     out: list[dict[str, Any]] = []
     for i, day in enumerate(dates):
         item: dict[str, Any] = {"date": day}
@@ -194,12 +200,13 @@ def calculate_etf(code: str, index_code: str, kline_obj: dict[str, Any]) -> list
             current = today_vals.get(kind, {})
             value, percentile = current.get("value"), current.get("percentile")
             history = val_history[kind]
-            history.append(value)
+            prior_20th = history[0] if len(history) == 20 else None
             item[f"{lower}_value"] = value
             item[f"{lower}_percentile"] = percentile
-            prior_values = [x for x in history[:-1] if x is not None]
-            item[f"{lower}_change_20d"] = (value / prior_values[-20] - 1) if value is not None and len(prior_values) >= 20 and prior_values[-20] not in (None, 0) else None
-            item[f"{lower}_zscore"] = expanding_zscore(history, len(history) - 1)
+            item[f"{lower}_change_20d"] = (value / prior_20th - 1) if value is not None and prior_20th not in (None, 0) else None
+            item[f"{lower}_zscore"] = update_zscore(value, val_stats[kind])
+            if value is not None:
+                history.append(value)
 
         # The current raw repository has no index daily K-line series. Keep
         # ETF-vs-index return/tracking fields null until such source data exists.
@@ -297,18 +304,20 @@ def build(force: bool = False) -> dict[str, int]:
         vmap = valuation_map(index_code)
         days = sorted(vmap)
         rows = []
-        history: dict[str, list[float | None]] = {k: [] for k in ("PE", "PB", "PS")}
+        history: dict[str, deque[float]] = {k: deque(maxlen=20) for k in ("PE", "PB", "PS")}
+        stats: dict[str, list[float]] = {k: [0.0, 0.0, 0.0] for k in ("PE", "PB", "PS")}
         for day in days:
             row: dict[str, Any] = {"date": day}
             for kind, lower in (("PE", "pe"), ("PB", "pb"), ("PS", "ps")):
                 item = vmap[day].get(kind, {})
                 value, percentile = item.get("value"), item.get("percentile")
-                history[kind].append(value)
+                prior_20th = history[kind][0] if len(history[kind]) == 20 else None
                 row[f"{lower}_value"] = value
                 row[f"{lower}_percentile"] = percentile
-                prior = [x for x in history[kind][:-1] if x is not None]
-                row[f"{lower}_change_20d"] = value / prior[-20] - 1 if value is not None and len(prior) >= 20 and prior[-20] not in (None, 0) else None
-                row[f"{lower}_zscore"] = expanding_zscore(history[kind], len(history[kind]) - 1)
+                row[f"{lower}_change_20d"] = value / prior_20th - 1 if value is not None and prior_20th not in (None, 0) else None
+                row[f"{lower}_zscore"] = update_zscore(value, stats[kind])
+                if value is not None:
+                    history[kind].append(value)
             rows.append(row)
         index_fields = ["date"] + [f"{p}_{suffix}" for p in ("pe", "pb", "ps") for suffix in ("value", "percentile", "change_20d", "zscore")]
         write_compact(stage / "index" / f"{index_code}.json", {"index_code": index_code}, index_fields, rows)
@@ -332,7 +341,7 @@ def build(force: bool = False) -> dict[str, int]:
     }
     metadata_path = stage / "metadata" / "feature_definitions.json"
     metadata_path.parent.mkdir(parents=True, exist_ok=True)
-    metadata_path.write_text(json.dumps(definitions, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    metadata_path.write_text(json.dumps(definitions, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # Promote only after every ETF, index and metadata file has been generated.
     for group in ("etf", "index", "metadata"):
