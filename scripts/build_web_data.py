@@ -143,13 +143,24 @@ def build_market_leaders() -> dict[str, Any]:
             "top": snapshot["top"], "bottom": snapshot["bottom"],
             "categories": category_rows
         })
-    path = OUTPUT / "market" / "daily_leaders.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps({"schema_version": 1, "dates": snapshots}, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n",
+    root = OUTPUT / "market" / "daily_leaders"
+    root.mkdir(parents=True, exist_ok=True)
+    years: dict[str, list[dict[str, Any]]] = {}
+    for snapshot in snapshots:
+        years.setdefault(snapshot["date"][:4], []).append(snapshot)
+    index = {"schema_version": 1, "years": {}}
+    for year, year_snapshots in sorted(years.items()):
+        relative = f"market/daily_leaders/{year}.json"
+        (OUTPUT / relative).write_text(
+            json.dumps({"schema_version": 1, "dates": year_snapshots}, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n",
+            encoding="utf-8"
+        )
+        index["years"][year] = relative
+    (root / "index.json").write_text(
+        json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8"
     )
-    return {"path": "market/daily_leaders.json", "date_count": len(snapshots)}
+    return {"path": "market/daily_leaders/index.json", "date_count": len(snapshots), "year_count": len(years)}
 
 
 def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
@@ -256,7 +267,7 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
             "etf_list": "etf/list.json",
             "etf_latest": "analysis/etf/latest.json",
             "market_daily": "analysis/market/daily.json",
-            "market_leaders": "market/daily_leaders.json",
+            "market_leaders_index": "market/daily_leaders/index.json",
             "index_valuation_latest": "analysis/index/valuation_latest.json",
             "analysis_definitions": "analysis/metadata/analysis_definitions.json",
             "feature_definitions": "features/metadata/feature_definitions.json",
