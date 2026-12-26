@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "scripts/run_robustness.py"
-      - "scripts/validate_robustness.py"
+      - "scripts/validate_robustness.py scripts/write_provenance.py"
       - "tests/test_robustness.py"
       - "config/robustness.json"
       - ".github/workflows/build-robustness.yml"
@@ -54,7 +54,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/robustness/
+          git add data/robustness/ data/provenance/robustness.json
           if git diff --cached --quiet; then
             echo "No robustness result changes."
           else
