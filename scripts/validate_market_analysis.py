@@ -94,10 +94,33 @@ def validate_latest_panel(path: Path) -> int:
     return len(rows)
 
 
+def validate_index_valuation(path: Path) -> int:
+    obj, rows = load_dataset(path, "index_valuation_latest")
+    index_codes = [row.get("index_code") for row in rows]
+    if any(not isinstance(code, str) or not code for code in index_codes) or len(index_codes) != len(set(index_codes)):
+        raise ValueError(f"{path}: missing or duplicate index code")
+    for row in rows:
+        if row.get("valuation_level") != "tracking_index":
+            raise ValueError(f"{path}: valuation level must be tracking_index")
+        for kind in ("pe", "pb", "ps"):
+            count = row[f"{kind}_percentile_return_20d_pair_count"]
+            corr = row[f"{kind}_percentile_return_20d_correlation"]
+            if count < 0 or count != int(count):
+                raise ValueError(f"{path}: invalid {kind} pair count")
+            if count < 30 and corr is not None:
+                raise ValueError(f"{path}: {kind} correlation must be null with fewer than 30 pairs")
+            if corr is not None and not -1.0000001 <= corr <= 1.0000001:
+                raise ValueError(f"{path}: {kind} correlation outside [-1, 1]")
+    if obj.get("universe", {}).get("membership_mode") != "current_filtered_universe_not_point_in_time":
+        raise ValueError(f"{path}: universe limitation metadata missing")
+    return len(rows)
+
+
 if __name__ == "__main__":
     daily = validate_market_daily(ROOT / "market" / "daily.json")
     panel = validate_latest_panel(ROOT / "etf" / "latest.json")
+    indexes = validate_index_valuation(ROOT / "index" / "valuation_latest.json")
     definitions = json.loads((ROOT / "metadata" / "analysis_definitions.json").read_text(encoding="utf-8"))
     if definitions.get("version") != 1:
         raise ValueError("unsupported analysis definitions version")
-    print(json.dumps({"status": "success", "market_dates": daily, "latest_etfs": panel}, ensure_ascii=False))
+    print(json.dumps({"status": "success", "market_dates": daily, "latest_etfs": panel, "index_valuations": indexes}, ensure_ascii=False))
