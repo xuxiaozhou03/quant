@@ -303,7 +303,7 @@ def build() -> dict[str, int]:
         "windows": {"returns": list(RETURN_WINDOWS), "risk": list(RISK_WINDOWS)},
         "annualization": "252 trading days",
         "limitations": [
-            "The current ETF list is a current snapshot; historical ranks use today's tracked universe and are not guaranteed point-in-time universe ranks.",
+            "The ranking universe is the current filtered ETF list (scale > 30m, non-bond index, one largest ETF per index); ranks are not rankings of every listed ETF and are not point-in-time historical universe ranks.",
             "Historical scale and premium rate are unavailable and are not backfilled.",
             "Index daily K-lines are not present, so ETF-index excess return, tracking error, correlation and beta are not generated.",
             "No premium rate or turnover rate is inferred without source data."
