@@ -59,6 +59,9 @@ def validate_market_daily(path: Path) -> int:
             valid = [value for value in values if value is not None]
             if valid != sorted(valid):
                 raise ValueError(f"{path}: {prefix} quantiles are not monotonic")
+        risk_history_count = row["risk_history_valid_count"]
+        if risk_history_count < 0 or risk_history_count != int(risk_history_count):
+            raise ValueError(f"{path}: invalid risk history sample count")
         if row["trend_state"] not in {"strong", "weak", "mixed", "insufficient"}:
             raise ValueError(f"{path}: invalid trend state")
         if row["risk_state"] not in {"high", "normal", "low", "insufficient"}:
