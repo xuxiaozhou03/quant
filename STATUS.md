@@ -23,7 +23,7 @@
 
 - 最终交付报告：docs/project-final-report.md
 - 在线面板：https://xuxiaozhou03.github.io/quant/
-- 最新 Pages run：51906605703，build/deploy 均成功。
+- 最新 Pages run：51965300010，build/deploy 均成功；移动端产品改版已合并至 main，提交 `e67798e5d7a3c6ddc759456e17199b8deb99487f`。
 - 浏览器验收：7 个页面/路由、5 类交互、5 类边界场景；桌面/移动布局通过，0 个 JS 异常、0 个正常数据请求失败；线上 manifest 实际包含 6 个 provenance 阶段记录。
 - 自动化测试：完整单元测试 56 项通过；采集事务回滚/force 逻辑和统一流水线/provenance 均有测试。
 - 已生成 features、market_analysis、signal_research、backtest、robustness、portfolio 六个阶段 provenance。
@@ -42,10 +42,14 @@
 - 状态：已完成。
 
 ### 阶段 8：Web 展示与 GitHub Pages（已完成）
-- 纯静态前端包含市场总览、ETF 搜索/排序/分页、ETF 详情、市场分析和回测/组合展示；无后端依赖。
+- 纯静态前端以手机竖屏为主，包含市场、ETF、研究、回测四个独立入口；无后端依赖。
 - 442 只 ETF、13 组回测运行进入静态数据 manifest。
 - Playwright Chromium 覆盖 7 个页面/路由、5 类交互、5 类边界场景；桌面与 390×844 移动布局通过，0 个 JS 异常、0 个正常数据请求失败。
-- 最新 Pages run `51906605703` build/deploy 均成功；实际 provenance 索引包含 6 个阶段。
+- 最新 Pages run `51965300010` build/deploy 均成功；实际 provenance 索引包含 6 个阶段。
+- 市场总览支持历史交易日切换、市场广度、细分类统计、历史涨跌榜；历史快照按年份拆分，按需加载。
+- ETF 行情改为单行紧凑表格，支持唯一叶子分类筛选、搜索、指标排序和 100/200/500 条分页（默认 500）。
+- 研究与回测分为独立模块；研究首页先提供研究方向入口，回测保留已有运行结果和详情。
+- 移动端 390×844 Playwright 验收通过；历史日期切换、ETF 搜索/筛选/排序/分页、详情、研究和回测路由均通过。
 - 详细方案：`docs/web-dashboard.md`。
 
 ### 阶段 9：研究流程固化与项目交付（已完成）
