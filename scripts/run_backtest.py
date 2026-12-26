@@ -179,6 +179,10 @@ def run_backtest(
     commission_rate = float(costs["commission_rate_per_side"])
     slippage_rate = float(costs["slippage_rate_per_side"])
     annualization_days = int(portfolio_config["annualization_days"])
+    weighting = str(strategy.get("weighting", "equal"))
+    risk_measure = strategy.get("risk_measure")
+    max_position_weight = float(strategy.get("max_position_weight", 1.0))
+    risk_controls = config.get("risk_controls", {})
 
     _, etfs = read_compact(DATA / "etf" / "list.json")
     features_by_code: dict[str, dict[str, dict[str, Any]]] = {}
@@ -229,9 +233,12 @@ def run_backtest(
     positions: dict[str, float] = {}
     last_close: dict[str, float] = {}
     previous_equity = initial_capital
+    peak_equity = initial_capital
+    gross_exposure_target = select_gross_exposure(initial_capital, initial_capital, risk_controls)
     benchmark_nav = 1.0
     daily_rows: list[dict[str, Any]] = []
     trades: list[dict[str, Any]] = []
+    holdings_rows: list[dict[str, Any]] = []
     total_commission = 0.0
     total_slippage_cost = 0.0
     total_turnover = 0.0
@@ -249,10 +256,18 @@ def run_backtest(
                 code: rows.get(day)
                 for code, rows in klines_by_code.items()
             }
-            tradable_targets = [
-                code for code in ranked_candidates
-                if safe_price(current_rows.get(code), "open") is not None
-            ][:holdings_count]
+            tradable_targets = []
+            for code in ranked_candidates:
+                if safe_price(current_rows.get(code), "open") is None:
+                    continue
+                if weighting != "equal":
+                    feature = features_by_code.get(code, {}).get(signal_date)
+                    risk_value = finite(feature.get(risk_measure)) if feature and risk_measure else None
+                    if risk_value is None or risk_value <= 0:
+                        continue
+                tradable_targets.append(code)
+                if len(tradable_targets) >= holdings_count:
+                    break
 
             if tradable_targets:
                 equity_open = cash
@@ -266,12 +281,20 @@ def run_backtest(
                     if open_price is None:
                         frozen_value += units * mark
                 free_equity = max(0.0, equity_open - frozen_value)
-                target_value = free_equity / len(tradable_targets)
+                target_weights = compute_target_weights(
+                    tradable_targets, features_by_code, signal_date,
+                    weighting=weighting,
+                    risk_measure=str(risk_measure) if risk_measure else None,
+                    max_position_weight=max_position_weight,
+                )
+                tradable_targets = [code for code in tradable_targets if code in target_weights]
+                gross_exposure_target = select_gross_exposure(prior_equity, peak_equity, risk_controls)
                 target_units: dict[str, float] = {}
                 for code in tradable_targets:
                     open_price = safe_price(current_rows.get(code), "open")
                     if open_price is None:
                         continue
+                    target_value = free_equity * gross_exposure_target * target_weights[code]
                     units = math.floor((target_value / open_price) / lot_size) * lot_size
                     if units >= lot_size:
                         target_units[code] = float(units)
@@ -339,6 +362,7 @@ def run_backtest(
 
         # Mark the portfolio at close. Missing closes use the last known close and are flagged.
         stale_count = 0
+        stale_codes: set[str] = set()
         for code in list(positions):
             row = klines_by_code.get(code, {}).get(day)
             close = safe_price(row, "close")
@@ -346,6 +370,7 @@ def run_backtest(
                 last_close[code] = close
             else:
                 stale_count += 1
+                stale_codes.add(code)
                 if code not in last_close:
                     open_price = safe_price(row, "open")
                     if open_price is not None:
@@ -355,6 +380,26 @@ def run_backtest(
             raise ValueError(f"portfolio equity invalid on {day}: {equity}")
         daily_return = equity / prior_equity - 1 if prior_equity > 0 else 0.0
         nav = equity / initial_capital
+        gross_market_value = sum(units * last_close.get(code, 0.0) for code, units in positions.items())
+        gross_exposure = gross_market_value / equity
+        cash_weight = cash / equity
+        peak_equity = max(peak_equity, equity)
+        drawdown = equity / peak_equity - 1
+        position_weights = sorted(
+            [units * last_close.get(code, 0.0) / equity for code, units in positions.items()],
+            reverse=True,
+        )
+        hhi = sum(weight * weight for weight in position_weights)
+        top1_weight = position_weights[0] if position_weights else 0.0
+        top3_weight = sum(position_weights[:3])
+        for code, units in positions.items():
+            mark_price = last_close.get(code, 0.0)
+            market_value = units * mark_price
+            holdings_rows.append({
+                "date": day, "code": code, "units": units, "mark_price": mark_price,
+                "market_value": market_value, "weight": market_value / equity,
+                "stale": code in stale_codes,
+            })
         previous_equity = equity
         stale_valuation_days += stale_count
 
@@ -387,6 +432,13 @@ def run_backtest(
             "cash": cash,
             "holding_count": len(positions),
             "stale_holding_count": stale_count,
+            "drawdown": drawdown,
+            "gross_exposure": gross_exposure,
+            "target_gross_exposure": gross_exposure_target,
+            "cash_weight": cash_weight,
+            "hhi": hhi,
+            "top1_weight": top1_weight,
+            "top3_weight": top3_weight,
             "turnover": turnover,
             "traded_reference_notional": daily_reference_notional,
             "commission": daily_commission,
@@ -427,6 +479,13 @@ def run_backtest(
         "total_cost": total_commission + total_slippage_cost,
         "final_equity": daily_rows[-1]["equity"],
         "average_holding_count": statistics.fmean(row["holding_count"] for row in daily_rows),
+        "average_gross_exposure": statistics.fmean(row["gross_exposure"] for row in daily_rows),
+        "max_gross_exposure": max(row["gross_exposure"] for row in daily_rows),
+        "average_cash_weight": statistics.fmean(row["cash_weight"] for row in daily_rows),
+        "average_hhi": statistics.fmean(row["hhi"] for row in daily_rows),
+        "average_top1_weight": statistics.fmean(row["top1_weight"] for row in daily_rows),
+        "average_top3_weight": statistics.fmean(row["top3_weight"] for row in daily_rows),
+        "max_position_weight_observed": max(row["top1_weight"] for row in daily_rows),
         "stale_valuation_days": stale_valuation_days,
     }
 
@@ -434,13 +493,15 @@ def run_backtest(
     out_dir = DATA / "backtests" / run_id
     daily_fields = [
         "date", "equity", "nav", "daily_return", "benchmark_daily_return", "benchmark_nav",
-        "cash", "holding_count", "stale_holding_count", "turnover",
-        "traded_reference_notional", "commission", "slippage_cost",
+        "cash", "holding_count", "stale_holding_count", "drawdown", "gross_exposure",
+        "target_gross_exposure", "cash_weight", "hhi", "top1_weight", "top3_weight",
+        "turnover", "traded_reference_notional", "commission", "slippage_cost",
     ]
     trade_fields = [
         "signal_date", "date", "code", "side", "quantity", "reference_open", "fill_price",
         "reference_notional", "fill_notional", "commission", "slippage_cost", "reason",
     ]
+    holdings_fields = ["date", "code", "units", "mark_price", "market_value", "weight", "stale"]
     universe = {
         "etf_count": len(etfs),
         "membership_mode": "current_filtered_universe_not_point_in_time",
@@ -460,6 +521,11 @@ def run_backtest(
         write_json(out_dir / "trades.json", compact_payload(
             "backtest_trades", trade_fields,
             [[trade.get(field) for field in trade_fields] for trade in trades],
+            run_id=run_id, universe=universe,
+        ))
+        write_json(out_dir / "holdings.json", compact_payload(
+            "backtest_holdings", holdings_fields,
+            [[holding.get(field) for field in holdings_fields] for holding in holdings_rows],
             run_id=run_id, universe=universe,
         ))
         write_json(out_dir / "config.json", config)
