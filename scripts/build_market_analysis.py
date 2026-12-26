@@ -280,12 +280,11 @@ def latest_etf_panel(
         *[f"return_{n}d_rank" for n in (1, 5, 20, 60, 120, 250)],
         *[f"volatility_{n}d" for n in (20, 60, 250)],
         *[f"volatility_{n}d_rank" for n in (20, 60, 250)],
+        "downside_volatility_20d", "downside_volatility_60d",
         *[f"max_drawdown_{n}d" for n in (20, 60, 250)],
         *[f"max_drawdown_{n}d_rank" for n in (20, 60, 250)],
         "amount_ma_20d", "amount_ma_20d_rank",
-        "pe_percentile", "pe_percentile_rank",
-        "pb_percentile", "pb_percentile_rank",
-        "ps_percentile", "ps_percentile_rank",
+        *[f"{kind}_{suffix}" for kind in ("pe", "pb", "ps") for suffix in ("value", "percentile", "change_20d", "zscore", "percentile_rank")],
     ]
     output: list[list[Any]] = []
     for code in sorted(feature_sets):
@@ -329,6 +328,56 @@ def latest_etf_panel(
     return latest_date, panel_fields, output
 
 
+def index_valuation_panel(
+    etfs: list[dict[str, Any]],
+    feature_sets: dict[str, list[dict[str, Any]]],
+) -> tuple[list[str], list[list[Any]]]:
+    fields = [
+        "index_code", "index_name", "etf_code", "valuation_level", "feature_date",
+        *[f"{kind}_{suffix}" for kind in ("pe", "pb", "ps") for suffix in ("value", "percentile", "change_20d", "zscore")],
+        *[f"{kind}_percentile_return_20d_pair_count" for kind in ("pe", "pb", "ps")],
+        *[f"{kind}_percentile_return_20d_correlation" for kind in ("pe", "pb", "ps")],
+    ]
+    output: list[list[Any]] = []
+    for etf in etfs:
+        code = str(etf["code"])
+        index_code = str(etf["index_code"])
+        path = FEATURES / "index" / f"{index_code}.json"
+        if not path.is_file():
+            continue
+        index_rows = rows_from_compact(read_json(path))
+        if not index_rows:
+            continue
+        etf_by_day = {row["date"]: row for row in feature_sets[code]}
+        pairs_by_kind: dict[str, list[tuple[float, float]]] = {kind: [] for kind in ("pe", "pb", "ps")}
+        for index_row in index_rows:
+            etf_row = etf_by_day.get(index_row["date"])
+            if etf_row is None:
+                continue
+            etf_return = finite(etf_row.get("return_20d"))
+            if etf_return is None:
+                continue
+            for kind in ("pe", "pb", "ps"):
+                percentile = finite(index_row.get(f"{kind}_percentile"))
+                if percentile is not None:
+                    pairs_by_kind[kind].append((percentile, etf_return))
+        latest = index_rows[-1]
+        row: dict[str, Any] = {
+            "index_code": index_code,
+            "index_name": etf.get("index_name"),
+            "etf_code": code,
+            "valuation_level": "tracking_index",
+            "feature_date": latest["date"],
+            **latest,
+        }
+        for kind in ("pe", "pb", "ps"):
+            pairs = pairs_by_kind[kind]
+            row[f"{kind}_percentile_return_20d_pair_count"] = len(pairs)
+            row[f"{kind}_percentile_return_20d_correlation"] = correlation(pairs)
+        output.append([row.get(field) for field in fields])
+    return fields, output
+
+
 def load_inputs() -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
     etfs = rows_from_compact(read_json(DATA / "etf" / "list.json"))
     feature_sets: dict[str, list[dict[str, Any]]] = {}
@@ -362,6 +411,7 @@ def build() -> dict[str, int | str]:
     etfs, feature_sets = load_inputs()
     market_fields, market_rows = market_daily_rows(feature_sets)
     latest_date, panel_fields, panel_rows = latest_etf_panel(etfs, feature_sets)
+    index_fields, index_rows = index_valuation_panel(etfs, feature_sets)
     universe = {
         "name": "current_filtered_tracked_etf_universe",
         "etf_count": len(etfs),
@@ -374,6 +424,10 @@ def build() -> dict[str, int | str]:
     write_compact(
         OUTPUT / "etf" / "latest.json", "etf_latest",
         panel_fields, panel_rows, feature_date=latest_date, universe=universe,
+    )
+    write_compact(
+        OUTPUT / "index" / "valuation_latest.json", "index_valuation_latest",
+        index_fields, index_rows, universe=universe,
     )
     definitions = {
         "version": 1,
@@ -398,6 +452,12 @@ def build() -> dict[str, int | str]:
             "metric": "same-date cross-sectional Pearson correlation between return_20d and volatility_20d",
             "minimum_pairs": MIN_TREND_SAMPLE,
             "interpretation": "descriptive association, not causation or forecast",
+        },
+        "valuation_return_relationship": {
+            "metric": "tracking-index PE/PB/PS historical percentile versus its representative ETF return_20d",
+            "alignment": "exact trading dates only; no forward fill",
+            "minimum_pairs": MIN_TREND_SAMPLE,
+            "interpretation": "historical correlation is descriptive, not causal or predictive",
         },
         "risk": {
             "metric": "cross-sectional median of annualized volatility_20d",
@@ -425,6 +485,7 @@ def build() -> dict[str, int | str]:
         "market_dates": len(market_rows),
         "latest_date": latest_date,
         "latest_panel_rows": len(panel_rows),
+        "index_valuation_rows": len(index_rows),
     }
 
 
