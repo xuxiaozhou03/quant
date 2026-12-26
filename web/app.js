@@ -134,14 +134,17 @@
   }
   async function renderBacktests() {
     const runs=manifest.backtests.slice().sort((a,b)=>String(b.end_date).localeCompare(String(a.end_date)));
-    let scenarios=[];try{scenarios=rows(await get("portfolio/scenarios.json"));}catch(e){}
-    const portfolio=scenarios.map(x=>'<tr><td>'+esc(x.scenario_id)+'</td><td>'+esc(x.weighting)+'</td><td>'+pct(x.total_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+fmt(x.sharpe,3)+'</td></tr>').join("");
+    let scenarios=[], periods=[];
+    try{scenarios=rows(await get("portfolio/scenarios.json"));}catch(e){}
+    try{periods=rows(await get("portfolio/periods.json"));}catch(e){}
+    const portfolio=scenarios.map(x=>'<tr><td>'+esc(x.scenario_id)+'</td><td>'+esc(x.weighting)+'</td><td>'+esc(x.cost_profile||"base")+'</td><td>'+pct(x.volatility_target_annualized)+'</td><td>'+pct(x.total_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+fmt(x.sharpe,3)+'</td></tr>').join("");
+    const oos=periods.filter(x=>x.period==="out_of_sample").map(x=>'<tr><td>'+esc(x.scenario_id)+'</td><td>'+pct(x.total_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+fmt(x.sharpe,3)+'</td><td>'+pct(x.benchmark_total_return)+'</td></tr>').join("");
     const cards=runs.map(x=>'<a class="card run-card" href="#/backtests/'+encodeURIComponent(x.run_id)+'"><h3>'+esc(x.strategy_name||x.run_id)+'</h3><div class="run-meta">'+esc(x.run_id)+'<br>'+date(x.start_date)+' — '+date(x.end_date)+'</div><div class="run-metrics"><div><strong class="'+cls(x.total_return)+'">'+pct(x.total_return)+'</strong><span>累计收益</span></div><div><strong>'+fmt(x.sharpe,3)+'</strong><span>Sharpe</span></div><div><strong class="negative">'+pct(x.max_drawdown)+'</strong><span>最大回撤</span></div></div></a>').join("");
     app.innerHTML=heading("回测与组合","查看策略净值、交易记录、持仓归因，以及组合权重和风险控制实验。","回测运行数<br><strong>"+integer(runs.length)+"</strong>")+
-      '<div class="grid two-col"><section class="card section-card"><div class="section-head"><div class="section-title">回测运行</div><span class="section-note">点击进入详情</span></div><div class="grid">'+cards+'</div></section>'+
-      '<section class="card section-card"><div class="section-head"><div class="section-title">组合实验摘要</div><span class="section-note">阶段 7 · 探索性结果</span></div>'+table(["组合","权重","累计收益","年化波动","最大回撤","Sharpe"],portfolio,680)+
-      '<div class="notice">底层月度动量信号未通过阶段 6 稳健性验收。组合覆盖层仅用于风险机制研究，不是实盘候选。</div>'+
-      '<div class="tag-row"><a class="btn" href="https://github.com/xuxiaozhou03/quant/blob/main/docs/robustness-report.md" target="_blank" rel="noreferrer">稳健性报告 ↗</a><a class="btn" href="https://github.com/xuxiaozhou03/quant/blob/main/docs/portfolio-report.md" target="_blank" rel="noreferrer">组合研究报告 ↗</a></div></section></div>';
+      '<section class="card section-card"><div class="section-head"><div class="section-title">回测运行</div><span class="section-note">点击进入详情</span></div><div class="grid three-col">'+cards+'</div></section>'+
+      '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">组合实验摘要</div><span class="section-note">阶段 7 · 探索性结果</span></div>'+table(["组合","权重","成本档","波动目标","累计收益","年化波动","最大回撤","Sharpe"],portfolio,900)+'</section>'+
+      '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">时间留出诊断期</div><span class="section-note">2023–2026 · 非独立盲测</span></div>'+table(["组合","累计收益","年化波动","最大回撤","Sharpe","同期基准"],oos,800)+'<div class="notice">时间留出期此前已参与全历史探索，不能视为完全独立的样本外验证。底层动量信号未通过阶段 6 验收，组合结果仍属探索性。</div></section>'+
+      '<section class="card section-card" style="margin-top:15px"><div class="tag-row"><a class="btn" href="https://github.com/xuxiaozhou03/quant/blob/main/docs/robustness-report.md" target="_blank" rel="noreferrer">稳健性报告 ↗</a><a class="btn" href="https://github.com/xuxiaozhou03/quant/blob/main/docs/portfolio-report.md" target="_blank" rel="noreferrer">组合研究报告 ↗</a></div></section>';
   }
   async function renderRun(id) {
     const run=manifest.backtests.find(x=>x.run_id===id);
