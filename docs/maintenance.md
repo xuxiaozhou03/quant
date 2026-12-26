@@ -27,6 +27,7 @@
 | 数据采集依赖上游公开数据源 | 采集工作流为手动触发，可能受上游限流、字段变化和临时不可用影响 | 运行后检查 validation report 和 data/status.json；失败事务不提交部分数据 |
 | 采集事务重试退避 | 失败/partial 任务在重试时间前会阻止整批数据提交 | 到达 next_retry_at 后重试；必要时使用 force 重新采集全量 |
 | 目录级 provenance 指纹 | 目录指纹基于文件相对路径和字节大小；单文件配置/输入使用 SHA-256 | source_commit 用于标识仓库输入版本；若未来引入仓库外数据源，应增加源数据内容校验和 |
+| 既有原始采集数据的阶段记录 | 当前 data/etf、data/klines、data/valuation 早于事务 provenance writer；尚无对应 collection.json | 特征阶段 provenance 已记录原始输入 commit 与目录指纹；下一次成功采集会自动生成 collection.json |
 | 浏览器自动化覆盖 | 当前以 Chromium、桌面视口和 390×844 移动视口为主 | 若增加复杂交互或支持更多浏览器，再加入 Firefox/WebKit 和更多设备尺寸 |
 | Pages 是公开静态站点 | 发布的 JSON 可被公开读取 | 不得将密钥、账户信息、个人数据或非公开数据写入 data/ 或 web/data/ |
 | 统一本地流水线不自动提交 | 运行记录写入 output/pipeline-runs/ | 检查各阶段验证结果后再由维护者提交 Git |
