@@ -24,7 +24,7 @@
 - 阶段状态：已完成
 - 验收：用户确认线上站点可正常打开；Playwright Chromium 在 Pages 部署前对静态构建产物完成浏览器验收。
 - 覆盖：总览、ETF 列表/详情、市场分析、回测列表/详情；搜索、排序、分页、详情区间、日期筛选、深链接刷新；桌面与 390×844 移动布局；空 universe、缺失字段、manifest 503、详情资源 404。
-- 结果：442 只 ETF、13 个回测运行；7 个路由/页面场景、5 类交互和 4 类边界场景通过；移动端无横向溢出；0 个未捕获 JS 异常、0 个正常数据请求失败。
+- 结果：442 只 ETF、13 个回测运行；7 个路由/页面场景、5 类交互和 5 类边界场景通过；移动端无横向溢出；0 个未捕获 JS 异常、0 个正常数据请求失败。
 - Pages 部署 run `51903703613` build 与 deploy jobs 均成功，Pages 日志确认 `Reported success!`；站点地址 https://xuxiaozhou03.github.io/quant/。
 - 浏览器测试：`scripts/test_web_smoke.mjs`；验收说明：`docs/web-dashboard.md`。
 
@@ -33,10 +33,16 @@
 **阶段 9：研究流程固化与项目交付**
 
 - 阶段状态：进行中
-- 当前执行任务：盘点现有 workflow、配置和脚本入口，整理端到端依赖关系与复现方式
+- 当前执行任务：完成各研究阶段 provenance 产物生成，验收 Pages 版本追溯索引；随后编写最终项目报告并完成交付验收。
 - 前置阶段：阶段 1–8 已完成
-- 当前进展：阶段 8 已关闭。阶段 9 从统一配置/运行入口、版本追溯、CI 与失败恢复、Pages 发布流程和最终文档开始梳理。
-- 当前限制：暂无阻塞。
+- 当前进展：
+  - 已新增 config/pipeline.json 与 scripts/run_pipeline.py；默认只输出计划，显式 --execute 才运行，支持阶段范围、force、依赖输入检查、逐阶段超时和失败即停止；运行日志归档到 output/pipeline-runs/。
+  - 已新增 scripts/write_provenance.py；各研究工作流在结果提交前记录 source_commit/data_version、配置 SHA-256、输入/输出目录指纹和 GitHub Actions run 信息。采集事务成功后也生成 provenance。
+  - 修复采集流程的事务边界：所有数据写入隔离暂存目录；只有整批任务与最终校验通过才整体提升 data/。失败时不提交本轮成功数据，只更新失败状态；force 失败会把暂存成功任务重置为 pending。移除了中途 checkpoint commit，并禁止直接运行非事务 collector。
+  - 新增采集事务回滚/force 测试和 pipeline/provenance 测试；最新完整单元测试 56 项通过（run 51905698914）。
+  - 新增 docs/research-workflow.md、docs/data-dictionary.md、docs/maintenance.md，并更新 README 与 AGENTS.md。
+  - 特征构建 run 51905377755 正在完成最终校验和 provenance 生成；随后会触发市场分析、回测、信号研究、稳健性、组合和 Pages 更新链。
+- 当前限制：各阶段 provenance 已接入，但完整阶段产物与线上索引仍在生成/验收中；尚未形成最终项目报告。
 
 ## 已完成阶段记录
 
