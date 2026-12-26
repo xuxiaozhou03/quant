@@ -168,15 +168,31 @@
     const run=manifest.backtests.find(x=>x.run_id===id);
     if(!run){app.innerHTML='<div class="error-state">找不到回测运行：'+esc(id)+'<p><a class="back-link" href="#/backtests">返回</a></p></div>';return;}
     app.innerHTML='<div class="loading-state"><div class="loader"></div><p>正在载入回测详情…</p></div>';
-    const files=await Promise.all([get(run.summary_path),get(run.daily_path),get(run.trades_path),get(run.holdings_path)]);
-    const summary=Object.fromEntries(files[0].fields.map((k,i)=>[k,files[0].data[0][i]])), daily=rows(files[1]), trades=rows(files[2]), holdings=rows(files[3]);
+    const files=await Promise.all([get(run.summary_path),get(run.daily_path),get(run.trades_path),get(run.holdings_path),get(run.config_path)]);
+    const summary=Object.fromEntries(files[0].fields.map((k,i)=>[k,files[0].data[0][i]])), daily=rows(files[1]), trades=rows(files[2]), holdings=rows(files[3]), config=files[4];
     const last=daily[daily.length-1], current=holdings.filter(x=>x.date===last.date).sort((a,b)=>b.weight-a.weight);
     const tradeBody=trades.slice(-30).reverse().map(x=>'<tr><td>'+date(x.date)+'</td><td>'+esc(x.code)+'</td><td>'+(x.side==="buy"?"买入":"卖出")+'</td><td>'+integer(x.quantity)+'</td><td>'+fmt(x.fill_price,3)+'</td><td>'+money(x.fill_notional)+'</td><td>'+money(x.commission+x.slippage_cost)+'</td></tr>').join("");
     const holdBody=current.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+integer(x.units)+'</td><td>'+fmt(x.mark_price,3)+'</td><td>'+money(x.market_value)+'</td><td>'+pct(x.weight)+'</td><td>'+(x.stale?"是":"否")+'</td></tr>').join("");
-    const labels=daily.map(x=>x.date);
+    const labels=daily.map(x=>x.date), yearly={};
+    daily.forEach(x=>{const y=String(x.date).slice(0,4);(yearly[y]||(yearly[y]=[])).push(number(x.daily_return)||0);});
+    const annualBody=Object.entries(yearly).sort((a,b)=>a[0].localeCompare(b[0])).map(([year,rs])=>{
+      const total=rs.reduce((a,b)=>a*(1+b),1)-1, avg=rs.reduce((a,b)=>a+b,0)/rs.length;
+      const variance=rs.length>1?rs.reduce((a,b)=>a+(b-avg)*(b-avg),0)/(rs.length-1):0, vol=Math.sqrt(variance*252);
+      let nav=1,peak=1,dd=0;rs.forEach(v=>{nav*=1+v;peak=Math.max(peak,nav);dd=Math.min(dd,nav/peak-1);});
+      return '<tr><td>'+year+'</td><td>'+p(total)+'</td><td>'+pct(vol)+'</td><td>'+pct(dd)+'</td><td>'+rs.length+'</td></tr>';
+    }).join("");
+    const strategy=config.strategy||{}, costs=config.costs||{}, controls=config.risk_controls||{};
+    const assumptions=[
+      ["权重方式",strategy.weighting||"—"],["持仓数量",integer(strategy.holdings_count)],["调仓频率",strategy.rebalance_frequency||"—"],
+      ["单只目标权重上限",pct(strategy.max_position_weight)],["年化波动目标",pct(strategy.volatility_target_annualized)],
+      ["单次调仓换手上限",pct(strategy.max_turnover_per_rebalance)],["单边佣金",pct(costs.commission_rate_per_side)],
+      ["单边滑点",pct(costs.slippage_rate_per_side)],["最大组合敞口",pct(controls.max_gross_exposure)]
+    ].map(x=>metric(x[0],esc(x[1]))).join("");
     app.innerHTML=heading(summary.strategy_name||id,id+" · "+date(summary.start_date)+" 至 "+date(summary.end_date),'<a class="back-link" href="#/backtests">← 返回回测列表</a>')+
       '<div class="grid kpi-grid">'+kpi("累计收益",pct(summary.total_return),"复利净值",cls(summary.total_return))+kpi("年化收益",pct(summary.annualized_return),"")+kpi("Sharpe",fmt(summary.sharpe,3),"风险调整收益")+kpi("最大回撤",pct(summary.max_drawdown),"峰值到谷值","negative")+'</div>'+
       '<div class="grid two-col"><section class="card section-card"><div class="section-head"><div class="section-title">策略净值</div><span class="section-note">基准 '+pct(summary.benchmark_total_return)+'</span></div>'+chart(daily.map(x=>x.nav),labels)+'</section><section class="card section-card"><div class="section-head"><div class="section-title">回撤曲线</div><span class="section-note">最大回撤 '+pct(summary.max_drawdown)+'</span></div>'+chart(daily.map(x=>x.drawdown),labels,"#c45b58",pct)+'</section></div>'+
+      '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">策略参数与成本假设</div></div><div class="metric-list">'+assumptions+'</div></section>'+
+      '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">年度表现</div><span class="section-note">按自然年汇总日收益</span></div>'+table(["年份","年度收益","年化波动","年内最大回撤","交易日数"],annualBody,650)+'</section>'+
       '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">组合风险与执行</div></div><div class="metric-list">'+
       metric("年化波动",pct(summary.annualized_volatility))+metric("累计换手",fmt(summary.total_turnover))+metric("交易次数",integer(summary.total_trades))+metric("总交易成本",money(summary.total_cost))+metric("平均总敞口",pct(summary.average_gross_exposure))+metric("平均现金权重",pct(summary.average_cash_weight))+metric("平均 HHI",fmt(summary.average_hhi,3))+metric("平均前三大权重",pct(summary.average_top3_weight))+metric("平均持仓数",fmt(summary.average_holding_count,1))+'</div></section>'+
       '<div class="grid two-col" style="margin-top:15px"><section class="card section-card"><div class="section-head"><div class="section-title">最新持仓</div><span class="section-note">'+date(last.date)+'</span></div>'+table(["ETF","份额","收盘价","市值","组合权重","价格陈旧"],holdBody,650)+'</section><section class="card section-card"><div class="section-head"><div class="section-title">最近 30 笔交易</div><span class="section-note">按时间倒序</span></div>'+table(["日期","ETF","方向","数量","成交价","成交额","成本"],tradeBody,680)+'</section></div>'+
