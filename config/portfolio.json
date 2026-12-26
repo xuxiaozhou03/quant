@@ -10,18 +10,35 @@
       "id": "portfolio_equal_top10",
       "weighting": "equal",
       "risk_measure": null,
-      "drawdown_guard": []
+      "drawdown_guard": [],
+      "volatility_target_annualized": null
     },
     {
       "id": "portfolio_inverse_vol_top10",
       "weighting": "inverse_volatility",
       "risk_measure": "volatility_20d",
-      "drawdown_guard": []
+      "drawdown_guard": [],
+      "volatility_target_annualized": null
     },
     {
       "id": "portfolio_inverse_downside_vol_top10",
       "weighting": "inverse_downside_volatility",
       "risk_measure": "downside_volatility_20d",
+      "drawdown_guard": [],
+      "volatility_target_annualized": null
+    },
+    {
+      "id": "portfolio_risk_parity_top10",
+      "weighting": "risk_parity",
+      "risk_measure": null,
+      "volatility_target_annualized": null,
+      "drawdown_guard": []
+    },
+    {
+      "id": "portfolio_vol_target_equal_top10",
+      "weighting": "equal",
+      "risk_measure": null,
+      "volatility_target_annualized": 0.15,
       "drawdown_guard": []
     },
     {
@@ -37,7 +54,8 @@
           "drawdown_threshold": 0.3,
           "max_gross_exposure": 0.25
         }
-      ]
+      ],
+      "volatility_target_annualized": null
     },
     {
       "id": "portfolio_inverse_vol_dd_guard_top10",
@@ -52,7 +70,8 @@
           "drawdown_threshold": 0.3,
           "max_gross_exposure": 0.25
         }
-      ]
+      ],
+      "volatility_target_annualized": null
     }
   ],
   "evaluation": {
