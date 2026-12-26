@@ -398,7 +398,7 @@ def run_backtest(
             holdings_rows.append({
                 "date": day, "code": code, "units": units, "mark_price": mark_price,
                 "market_value": market_value, "weight": market_value / equity,
-                "stale": code in stale_codes,
+                "stale": 1 if code in stale_codes else 0,
             })
         previous_equity = equity
         stale_valuation_days += stale_count
