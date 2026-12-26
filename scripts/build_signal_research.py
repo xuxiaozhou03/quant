@@ -385,6 +385,7 @@ def build() -> dict[str, Any]:
         "signal_timestamp": "Date-T features are available after close T; earliest reference execution is next available ETF observation open.",
         "forward_return": "close[i+h] / open[i+1] - 1; h is the 1/5/20/60-th subsequent ETF observation.",
         "horizons": list(HORIZONS),
+        "hypothesis_ids": [f"H{i:02d}" for i in range(1, 8)],
         "date_start": market_dates[0] if market_dates else None,
         "date_end": market_dates[-1] if market_dates else None,
         "market_date_count": len(market_dates),
