@@ -70,6 +70,7 @@ Each backtest run writes:
 - summary.json: configuration/version, dates, total and annualized return, annualized volatility, Sharpe (risk-free rate 0), maximum drawdown, benchmark return, excess return, turnover, trades and cost totals.
 - daily.json: date, equity, NAV, daily return, benchmark return/NAV, cash, holdings count, stale holdings count, turnover, commissions and slippage.
 - trades.json: execution date, signal date, ETF code, side, quantity, reference open, fill price, notional, commission, slippage cost and reason.
+- holdings.json: daily ETF units, mark price, market value, portfolio weight and stale-price flag; daily output also records gross exposure, cash weight, drawdown, HHI and top-1/top-3 concentration.
 - config.json: exact strategy and cost configuration used.
 
 Every output records strategy ID, data/feature version where available, config version, universe description and known limitations. A run must be reproducible from the same input data and configuration.
