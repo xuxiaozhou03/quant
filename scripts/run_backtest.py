@@ -95,6 +95,8 @@ def compute_target_weights(
     weighting: str = "equal",
     risk_measure: str | None = None,
     max_position_weight: float = 1.0,
+    returns_by_code: dict[str, dict[str, float]] | None = None,
+    lookback: int = 60,
 ) -> dict[str, float]:
     if not codes:
         return {}
@@ -105,6 +107,9 @@ def compute_target_weights(
         if weighting == "equal":
             raw[code] = 1.0
             continue
+        if weighting == "risk_parity":
+            raw[code] = 1.0
+            continue
         if weighting not in {"inverse_volatility", "inverse_downside_volatility"}:
             raise ValueError(f"unsupported portfolio weighting: {weighting}")
         feature = features_by_code.get(code, {}).get(signal_date)
@@ -113,6 +118,10 @@ def compute_target_weights(
             raw[code] = 1.0 / value
     if not raw:
         return {}
+    if weighting == "risk_parity":
+        # Risk parity uses common historical observations; fall back to equal weights if history is insufficient.
+        matrix = common_return_matrix(codes, returns_by_code or {}, signal_date, lookback)
+        raw = {code: weight for code, weight in zip(codes, risk_parity_weights(covariance_matrix(matrix))) } if matrix is not None else {code: 1.0 for code in codes}
     cap = min(1.0, float(max_position_weight))
     if len(raw) * cap < 1.0:
         return {code: cap for code in raw}
@@ -144,6 +153,84 @@ def select_gross_exposure(prior_equity: float, peak_equity: float, risk_controls
         if drawdown >= float(rule["drawdown_threshold"]):
             exposure = min(exposure, float(rule["max_gross_exposure"]))
     return max(0.0, min(maximum, exposure))
+
+
+def common_return_matrix(
+    codes: list[str],
+    returns_by_code: dict[str, dict[str, float]],
+    signal_date: str,
+    lookback: int = 60,
+) -> list[list[float]] | None:
+    if not codes:
+        return None
+    common_dates = None
+    for code in codes:
+        available = {day for day in returns_by_code.get(code, {}) if day <= signal_date}
+        common_dates = available if common_dates is None else common_dates.intersection(available)
+        if not common_dates:
+            return None
+    selected_dates = sorted(common_dates)[-lookback:]
+    if len(selected_dates) < 30:
+        return None
+    return [[returns_by_code[code][day] for code in codes] for day in selected_dates]
+
+
+def covariance_matrix(matrix: list[list[float]]) -> list[list[float]]:
+    if len(matrix) < 2 or not matrix[0]:
+        raise ValueError("covariance requires at least two observations")
+    columns = list(zip(*matrix))
+    means = [statistics.fmean(column) for column in columns]
+    size = len(columns)
+    result = [[0.0 for _ in range(size)] for _ in range(size)]
+    for i in range(size):
+        for j in range(size):
+            result[i][j] = sum(
+                (matrix[row][i] - means[i]) * (matrix[row][j] - means[j])
+                for row in range(len(matrix))
+            ) / (len(matrix) - 1)
+    return result
+
+
+def risk_parity_weights(covariance: list[list[float]]) -> list[float]:
+    size = len(covariance)
+    weights = [1.0 / size] * size
+    for _ in range(2000):
+        marginal = [
+            sum(covariance[i][j] * weights[j] for j in range(size))
+            for i in range(size)
+        ]
+        if any(value <= 1e-14 or not math.isfinite(value) for value in marginal):
+            return [1.0 / size] * size
+        proposed = [1.0 / value for value in marginal]
+        total = sum(proposed)
+        proposed = [value / total for value in proposed]
+        updated = [0.5 * old + 0.5 * new for old, new in zip(weights, proposed)]
+        updated_total = sum(updated)
+        updated = [value / updated_total for value in updated]
+        if max(abs(a - b) for a, b in zip(updated, weights)) < 1e-10:
+            weights = updated
+            break
+        weights = updated
+    return weights
+
+
+def estimate_portfolio_volatility(
+    codes: list[str],
+    weights: dict[str, float],
+    returns_by_code: dict[str, dict[str, float]],
+    signal_date: str,
+    lookback: int,
+    annualization_days: int,
+) -> float | None:
+    matrix = common_return_matrix(codes, returns_by_code, signal_date, lookback)
+    if matrix is None:
+        return None
+    portfolio_returns = [
+        sum(weights[code] * row[index] for index, code in enumerate(codes))
+        for row in matrix
+    ]
+    daily_std = sample_std(portfolio_returns)
+    return daily_std * math.sqrt(annualization_days) if daily_std is not None else None
 
 
 def sample_std(values: list[float]) -> float | None:
@@ -201,6 +288,17 @@ def run_backtest(
         feature_dates_by_code[code] = sorted(features_by_code[code])
         klines_by_code[code] = {row["date"]: row for row in kline_rows}
         market_date_set.update(klines_by_code[code])
+    returns_by_code: dict[str, dict[str, float]] = {}
+    for code, rows in klines_by_code.items():
+        previous_close = None
+        series: dict[str, float] = {}
+        for day in sorted(rows):
+            close = safe_price(rows[day], "close")
+            if close is not None:
+                if previous_close is not None:
+                    series[day] = close / previous_close - 1
+                previous_close = close
+        returns_by_code[code] = series
     market_dates = sorted(market_date_set)
     if len(market_dates) < 2:
         raise ValueError("not enough ETF market dates")
@@ -286,6 +384,8 @@ def run_backtest(
                     weighting=weighting,
                     risk_measure=str(risk_measure) if risk_measure else None,
                     max_position_weight=max_position_weight,
+                    returns_by_code=returns_by_code,
+                    lookback=int(strategy.get("risk_lookback_observations", 60)),
                 )
                 tradable_targets = [code for code in tradable_targets if code in target_weights]
                 gross_exposure_target = select_gross_exposure(prior_equity, peak_equity, risk_controls)
