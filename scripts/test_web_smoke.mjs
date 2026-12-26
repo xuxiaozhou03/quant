@@ -6,7 +6,8 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const pageErrors = [];
 const failedDataRequests = [];
-page.on("pageerror", error => pageErrors.push(error.message));
+const trackErrors = target => target.on("pageerror", error => pageErrors.push(error.message));
+trackErrors(page);
 page.on("response", response => {
   if (response.status() >= 400 && (response.request().resourceType() === "fetch" || response.request().resourceType() === "xhr")) {
     failedDataRequests.push({ status: response.status(), url: response.url() });
@@ -90,6 +91,7 @@ try {
   assert.ok(dimensions.scroll <= dimensions.client + 1, `mobile layout overflows horizontally: ${JSON.stringify(dimensions)}`);
 
   const emptyPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  trackErrors(emptyPage);
   const emptyManifest = {
     ...manifest,
     universe: { ...manifest.universe, etf_count: 0 },
@@ -106,6 +108,7 @@ try {
   await emptyPage.close();
 
   const missingFieldPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  trackErrors(missingFieldPage);
   const sparseManifest = {
     ...manifest,
     etfs: manifest.etfs.slice(0, 1).map(item => ({ ...item, latest: { code: item.code } })),
@@ -118,6 +121,7 @@ try {
   await missingFieldPage.close();
 
   const provenancePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  trackErrors(provenancePage);
   const versionedManifest = {
     ...manifest,
     datasets: { ...manifest.datasets, provenance_index: "provenance/index.json" }
@@ -133,6 +137,7 @@ try {
   await provenancePage.close();
 
   const failedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  trackErrors(failedPage);
   await failedPage.route("**/data/manifest.json", route => route.fulfill({ status: 503, body: "simulated manifest failure" }));
   await failedPage.goto(base, { waitUntil: "networkidle" });
   await failedPage.waitForFunction(() => document.querySelector("#app h2")?.textContent.includes("数据暂时无法加载"));
@@ -140,6 +145,7 @@ try {
   await failedPage.close();
 
   const failedDetailPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  trackErrors(failedDetailPage);
   await failedDetailPage.route(`**/data/klines/${firstCode}.json`, route => route.fulfill({ status: 404, body: "simulated missing kline" }));
   await failedDetailPage.goto(base + "#/etfs/" + encodeURIComponent(firstCode), { waitUntil: "networkidle" });
   await failedDetailPage.waitForFunction(() => document.querySelector("#app h2")?.textContent.includes("数据暂时无法加载"));
