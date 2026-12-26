@@ -103,6 +103,7 @@ def build_records(etfs: list[dict[str, Any]]) -> tuple[dict[str, list[dict[str, 
     feature_sets: dict[str, list[dict[str, Any]]] = {}
     kline_sets: dict[str, tuple[list[dict[str, Any]], dict[str, int]]] = {}
     date_counts: dict[str, int] = {}
+    all_dates: set[str] = set()
     for etf in etfs:
         code = str(etf["code"])
         feature_path = FEATURES / f"{code}.json"
@@ -116,10 +117,13 @@ def build_records(etfs: list[dict[str, Any]]) -> tuple[dict[str, list[dict[str, 
         feature_sets[code] = feature_rows
         kline_sets[code] = (kline_rows, {row["date"]: i for i, row in enumerate(kline_rows)})
         for row in feature_rows:
+            day = row["date"]
+            all_dates.add(day)
+            date_counts.setdefault(day, 0)
             if finite(row.get("return_20d")) is not None:
-                date_counts[row["date"]] = date_counts.get(row["date"], 0) + 1
+                date_counts[day] += 1
 
-    market_dates = sorted(date_counts)
+    market_dates = sorted(all_dates)
     date_positions = {day: i for i, day in enumerate(market_dates)}
     records_by_date: dict[str, list[dict[str, Any]]] = {}
     for code, feature_rows in feature_sets.items():
@@ -381,6 +385,9 @@ def build() -> dict[str, Any]:
         "signal_timestamp": "Date-T features are available after close T; earliest reference execution is next available ETF observation open.",
         "forward_return": "close[i+h] / open[i+1] - 1; h is the 1/5/20/60-th subsequent ETF observation.",
         "horizons": list(HORIZONS),
+        "date_start": market_dates[0] if market_dates else None,
+        "date_end": market_dates[-1] if market_dates else None,
+        "market_date_count": len(market_dates),
         "minimum_cross_section_pairs": MIN_PAIRS,
         "top_bottom_group_fraction": TOP_FRACTION,
         "risk_filter_fraction_within_momentum_top_group": RISK_FILTER_FRACTION,
