@@ -96,7 +96,8 @@ class MarketAnalysisTests(unittest.TestCase):
             etf_rows.append({"date": day, "return_20d": float(i) / 100})
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            (root / "IDX.json").write_text(json.dumps({"fields": index_fields, "data": index_data}), encoding="utf-8")
+            (root / "index").mkdir()
+            (root / "index" / "IDX.json").write_text(json.dumps({"fields": index_fields, "data": index_data}), encoding="utf-8")
             with patch("build_market_analysis.FEATURES", root):
                 fields, rows = index_valuation_panel([etf], {"A": etf_rows})
         result = dict(zip(fields, rows[0]))
