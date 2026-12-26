@@ -28,6 +28,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validate collection Python syntax
-        run: python -m py_compile scripts/collect_etf_data.py scripts/collection_transaction.py scripts/data_validation.py scripts/run_collector.py
+        run: python -m py_compile scripts/collect_etf_data.py scripts/collection_transaction.py scripts/write_provenance.py scripts/data_validation.py scripts/run_collector.py
       - name: Run collection transaction and data validation tests
         run: python -m unittest discover -s tests -v
