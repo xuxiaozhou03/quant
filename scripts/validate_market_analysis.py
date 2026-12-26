@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Validate market-analysis compact datasets and business invariants."""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+ROOT = Path("data/analysis")
+
+
+def load_dataset(path: Path, expected_dataset: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    obj = json.loads(path.read_text(encoding="utf-8"))
+    if obj.get("schema_version") != 1 or obj.get("dataset") != expected_dataset:
+        raise ValueError(f"{path}: unsupported schema_version or dataset")
+    fields, data = obj.get("fields"), obj.get("data")
+    if not isinstance(fields, list) or not fields or len(fields) != len(set(fields)):
+        raise ValueError(f"{path}: fields must be a non-empty unique array")
+    if not isinstance(data, list):
+        raise ValueError(f"{path}: data must be an array")
+    rows = []
+    for index, values in enumerate(data):
+        if not isinstance(values, list) or len(values) != len(fields):
+            raise ValueError(f"{path}: row {index} width mismatch")
+        row = dict(zip(fields, values))
+        for field, value in row.items():
+            if value is None or isinstance(value, str):
+                continue
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                raise ValueError(f"{path}: {field} row {index} is not finite numeric/null")
+        rows.append(row)
+    return obj, rows
+
+
+def validate_market_daily(path: Path) -> int:
+    obj, rows = load_dataset(path, "market_daily")
+    previous = None
+    for index, row in enumerate(rows):
+        day = row.get("date")
+        if not isinstance(day, str) or len(day) != 10 or (previous is not None and day <= previous):
+            raise ValueError(f"{path}: invalid or non-increasing date at row {index}")
+        previous = day
+        for window in (1, 5, 20, 60):
+            prefix = f"return_{window}d"
+            count = row[f"{prefix}_count"]
+            breadth_count = (
+                row[f"{prefix}_advancers"] + row[f"{prefix}_decliners"] + row[f"{prefix}_unchanged"]
+            )
+            if count < 0 or count != int(count) or breadth_count != count:
+                raise ValueError(f"{path}: {prefix} breadth counts do not reconcile at row {index}")
+            for suffix in ("advancing_ratio", "declining_ratio", "unchanged_ratio"):
+                ratio = row[f"{prefix}_{suffix}"]
+                if count == 0 and ratio is not None:
+                    raise ValueError(f"{path}: {prefix}_{suffix} must be null for zero samples")
+                if ratio is not None and not 0 <= ratio <= 1:
+                    raise ValueError(f"{path}: {prefix}_{suffix} outside [0, 1]")
+            values = [row[f"{prefix}_{suffix}"] for suffix in ("p10", "p25", "median", "p75", "p90")]
+            valid = [value for value in values if value is not None]
+            if valid != sorted(valid):
+                raise ValueError(f"{path}: {prefix} quantiles are not monotonic")
+        if row["trend_state"] not in {"strong", "weak", "mixed", "insufficient"}:
+            raise ValueError(f"{path}: invalid trend state")
+        if row["risk_state"] not in {"high", "normal", "low", "insufficient"}:
+            raise ValueError(f"{path}: invalid risk state")
+        if row["market_state"] != "insufficient" and row["market_state"] != f"{row['trend_state']}_{row['risk_state']}_risk":
+            raise ValueError(f"{path}: combined market state does not match components")
+    if not rows:
+        raise ValueError(f"{path}: market daily output is empty")
+    universe = obj.get("universe", {})
+    if universe.get("membership_mode") != "current_filtered_universe_not_point_in_time":
+        raise ValueError(f"{path}: universe limitation metadata missing")
+    return len(rows)
+
+
+def validate_latest_panel(path: Path) -> int:
+    obj, rows = load_dataset(path, "etf_latest")
+    codes = [row.get("code") for row in rows]
+    if any(not isinstance(code, str) or not code for code in codes) or len(codes) != len(set(codes)):
+        raise ValueError(f"{path}: missing or duplicate ETF code")
+    feature_date = obj.get("feature_date")
+    if not isinstance(feature_date, str) or any(row.get("feature_date") != feature_date for row in rows):
+        raise ValueError(f"{path}: ETF panel rows do not share global feature_date")
+    if obj.get("universe", {}).get("membership_mode") != "current_filtered_universe_not_point_in_time":
+        raise ValueError(f"{path}: universe limitation metadata missing")
+    return len(rows)
+
+
+if __name__ == "__main__":
+    daily = validate_market_daily(ROOT / "market" / "daily.json")
+    panel = validate_latest_panel(ROOT / "etf" / "latest.json")
+    definitions = json.loads((ROOT / "metadata" / "analysis_definitions.json").read_text(encoding="utf-8"))
+    if definitions.get("version") != 1:
+        raise ValueError("unsupported analysis definitions version")
+    print(json.dumps({"status": "success", "market_dates": daily, "latest_etfs": panel}, ensure_ascii=False))
