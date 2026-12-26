@@ -14,7 +14,7 @@
 | 5 | 回测框架与基准评估 | 已完成 | 月度 Top10 基线、成本模型、净值/交易数据、验证均完成 |
 | 6 | 稳健性与样本外验证 | 已完成 | 成本/参数/样本/状态/滚动窗口诊断完成，基线未通过 |
 | 7 | 组合构建与风险控制研究 | 已完成 | 权重、波动率目标、风险平价、回撤保护、成本/换手和时间切分诊断完成 |
-| 8 | Web 展示与 GitHub Pages | 已完成 | 部署成功，用户确认站点可正常打开；资源、数据请求和核心交互仍待完整验收 |
+| 8 | Web 展示与 GitHub Pages | 已完成 | 用户确认线上站点正常；Playwright 页面、交互、边界场景通过；Pages 部署成功 |
 | 9 | 研究流程固化与项目交付 | 进行中 | 固化统一入口、版本追溯、CI/恢复机制和最终交付文档 |
 
 ## 当前阶段
@@ -35,8 +35,8 @@
 - 阶段状态：进行中
 - 当前执行任务：盘点现有 workflow、配置和脚本入口，整理端到端依赖关系与复现方式
 - 前置阶段：阶段 1–8 已完成
-- 当前进展：新增 `scripts/test_web_smoke.mjs`，并将 Playwright Chromium 浏览器 smoke test 接入 Pages 部署前 CI；覆盖总览、ETF 列表搜索/排序/分页、ETF 详情及区间切换、市场分析日期筛选、回测列表/详情、深链接刷新、移动端布局、JS 异常和静态数据请求失败。当前运行 `51903703613` 的 build job 已成功：Playwright 覆盖 7 个路由/页面场景、5 类交互、4 类边界/失败场景；442 只 ETF、13 个回测运行可加载，390×844 无横向溢出，0 个未捕获 JS 异常、0 个正常数据请求失败。Pages deploy job 正在执行，待部署完成后关闭阶段 8。
-- 当前限制：无已知功能阻塞。当前 build 与浏览器自动化验收通过，等待同一 run 的 Pages deploy job 完成后关闭阶段 8。
+- 当前进展：阶段 8 已关闭。阶段 9 从统一配置/运行入口、版本追溯、CI 与失败恢复、Pages 发布流程和最终文档开始梳理。
+- 当前限制：暂无阻塞。
 
 ## 已完成阶段记录
 
@@ -49,11 +49,11 @@
 - `Build portfolio research` 最新 CI 成功；详细报告：`docs/portfolio-report.md`。
 - 状态：已完成。
 
-### 阶段 8：Web 展示与 GitHub Pages（进行中）
+### 阶段 8：Web 展示与 GitHub Pages（已完成）
 - 已创建纯静态前端 `web/index.html`、`web/styles.css`、`web/app.js`，包含市场总览、ETF 搜索/排序/分页、ETF 详情、市场分析和回测/组合展示。
 - 已创建 `scripts/build_web_data.py` 与 `scripts/validate_web_data.py`；manifest 和静态数据引用校验通过，442 只 ETF、13 组回测运行可被索引。
-- `node --check web/app.js` 已通过；GitHub Pages 部署 workflow 已创建。
-- 浏览器自动化：`scripts/test_web_smoke.mjs`；覆盖桌面/移动布局、主要路由和交互、空数据、缺失字段、加载失败。
+- `scripts/test_web_smoke.mjs` 的 Playwright Chromium 自动化覆盖 7 个页面/路由场景、5 类交互和 4 类边界场景；桌面/移动布局通过，0 个未捕获 JS 异常，0 个正常数据请求失败。
+- Pages run `51903703613` 的 build/deploy 均成功；部署日志确认 `Reported success!`。
 - 详细方案：`docs/web-dashboard.md`。
 
 
