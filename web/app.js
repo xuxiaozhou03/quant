@@ -4,7 +4,7 @@
   const cache = new Map();
   const app = document.getElementById("app");
   const $ = (s) => document.querySelector(s);
-  let manifest, latestEtfs = [], market = [], marketLeaders = [], indexValuations = [];
+  let manifest, latestEtfs = [], market = [], marketLeaders = [], marketLeaderIndex = null, marketLeaderYear = "", indexValuations = [];
   let state = { q: "", sort: "return_20d", dir: -1, page: 1, size: 500, category: "all", metric: "return_20d", marketDate: "" };
   let analysisStart = "", analysisEnd = "";
 
@@ -58,9 +58,20 @@
     document.querySelectorAll(".primary-nav a,.mobile-nav a").forEach(a=>a.classList.toggle("active",a.dataset.nav===key));
     $("#breadcrumb").innerHTML='研究工作台 <span>/</span> '+({overview:"市场总览",etfs:"ETF 行情",research:"研究",backtests:"回测"}[key]||"详情");
   }
-  function renderOverview() {
+  async function loadMarketLeaders(day) {
+    const year = String(day || "").slice(0,4);
+    if (!year) { marketLeaders = []; marketLeaderYear = ""; return; }
+    if (!marketLeaderIndex) marketLeaderIndex = await get(manifest.datasets.market_leaders_index);
+    if (marketLeaderYear === year) return;
+    const path = marketLeaderIndex.years && marketLeaderIndex.years[year];
+    const snapshot = path ? await get(path) : {dates:[]};
+    marketLeaders = snapshot.dates || [];
+    marketLeaderYear = year;
+  }
+  async function renderOverview() {
     const dates = market.map(x=>x.date);
     if (!state.marketDate || !dates.includes(state.marketDate)) state.marketDate = dates[dates.length-1] || "";
+    await loadMarketLeaders(state.marketDate);
     const snap = market.find(x=>x.date===state.marketDate) || market[market.length-1] || {};
     const detail = marketLeaders.find(x=>x.date===state.marketDate) || null;
     const latest = state.marketDate===manifest.latest_feature_date;
@@ -240,8 +251,8 @@
       if(!manifest){
         app.innerHTML='<div class="loading-state"><div class="loader"></div><p>正在载入数据清单…</p></div>';
         manifest=await get("manifest.json");
-        const pair=await Promise.all([get(manifest.datasets.etf_latest),get(manifest.datasets.market_daily),get(manifest.datasets.index_valuation_latest),manifest.datasets.market_leaders?get(manifest.datasets.market_leaders):Promise.resolve({dates:[]})]);
-        latestEtfs=rows(pair[0]);market=rows(pair[1]);indexValuations=rows(pair[2]);marketLeaders=pair[3].dates||[];
+        const pair=await Promise.all([get(manifest.datasets.etf_latest),get(manifest.datasets.market_daily),get(manifest.datasets.index_valuation_latest)]);
+        latestEtfs=rows(pair[0]);market=rows(pair[1]);indexValuations=rows(pair[2]);
         $("#version-chip").textContent="DATA "+String(manifest.data_version).slice(0,7);
         const provenancePath=manifest.datasets&&manifest.datasets.provenance_index;
         if(provenancePath){
@@ -252,7 +263,7 @@
         }
         $("#data-status-text").textContent=manifest.universe.etf_count+" ETFs · "+date(manifest.latest_feature_date);
       }
-      if(!parts.length){setNav("overview");renderOverview();}
+      if(!parts.length){setNav("overview");await renderOverview();}
       else if(parts[0]==="etfs"&&parts[1]){setNav("etfs");await renderDetail(parts[1]);}
       else if(parts[0]==="etfs"){setNav("etfs");renderEtfs();}
       else if(parts[0]==="research"||parts[0]==="analysis"){setNav("research");renderResearch();}
