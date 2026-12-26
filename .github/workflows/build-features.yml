@@ -45,6 +45,8 @@ jobs:
           python scripts/build_features.py
       - name: Validate generated features
         run: python scripts/validate_features.py
+      - name: Record reproducibility metadata
+        run: python scripts/write_provenance.py --stage features --output data/provenance/features.json --input data/etf/list.json --input data/klines --input data/valuation --artifact data/features/etf --artifact data/features/index --artifact data/features/metadata
       - name: Commit feature datasets
         run: |
           git config user.name "github-actions[bot]"
