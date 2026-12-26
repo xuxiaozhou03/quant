@@ -98,8 +98,8 @@ def write_json(path: Path, payload: dict[str, Any]) -> None:
     tmp.replace(path)
 
 
-def run_backtest() -> dict[str, Any]:
-    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+def run_backtest(config_override: dict[str, Any] | None = None, write_detail: bool = True) -> dict[str, Any]:
+    config = config_override if config_override is not None else json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     strategy = config["strategy"]
     portfolio_config = config["portfolio"]
     costs = config["costs"]
@@ -355,7 +355,6 @@ def run_backtest() -> dict[str, Any]:
 
     run_id = strategy["id"]
     out_dir = DATA / "backtests" / run_id
-    out_dir.mkdir(parents=True, exist_ok=True)
     daily_fields = [
         "date", "equity", "nav", "daily_return", "benchmark_daily_return", "benchmark_nav",
         "cash", "holding_count", "stale_holding_count", "turnover",
@@ -369,31 +368,24 @@ def run_backtest() -> dict[str, Any]:
         "etf_count": len(etfs),
         "membership_mode": "current_filtered_universe_not_point_in_time",
     }
-    write_json(out_dir / "summary.json", compact_payload(
-        "backtest_summary", list(summary.keys()), [list(summary.values())],
-        run_id=run_id, config=config, universe=universe,
-    ))
-    write_json(out_dir / "daily.json", compact_payload(
-        "backtest_daily", daily_fields,
-        [[row.get(field) for field in daily_fields] for row in daily_rows],
-        run_id=run_id, universe=universe,
-    ))
-    write_json(out_dir / "trades.json", compact_payload(
-        "backtest_trades", trade_fields,
-        [[trade.get(field) for field in trade_fields] for trade in trades],
-        run_id=run_id, universe=universe,
-    ))
-    write_json(out_dir / "config.json", config)
-    return {
-        "run_id": run_id,
-        "start_date": daily_rows[0]["date"],
-        "end_date": daily_rows[-1]["date"],
-        "trading_days": len(daily_rows),
-        "trades": len(trades),
-        "total_return": total_return,
-        "benchmark_total_return": benchmark_total_return,
-        "max_drawdown": max_drawdown,
-    }
+    if write_detail:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        write_json(out_dir / "summary.json", compact_payload(
+            "backtest_summary", list(summary.keys()), [list(summary.values())],
+            run_id=run_id, config=config, universe=universe,
+        ))
+        write_json(out_dir / "daily.json", compact_payload(
+            "backtest_daily", daily_fields,
+            [[row.get(field) for field in daily_fields] for row in daily_rows],
+            run_id=run_id, universe=universe,
+        ))
+        write_json(out_dir / "trades.json", compact_payload(
+            "backtest_trades", trade_fields,
+            [[trade.get(field) for field in trade_fields] for trade in trades],
+            run_id=run_id, universe=universe,
+        ))
+        write_json(out_dir / "config.json", config)
+    return summary
 
 
 if __name__ == "__main__":
