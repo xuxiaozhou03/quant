@@ -36,6 +36,12 @@ def validate(run_dir: Path) -> dict[str, Any]:
     strategy = config["strategy"]
     costs = config["costs"]
     lot_size = int(config["execution"]["lot_size"])
+    if config["strategy"]["weighting"] != "equal" or config["strategy"]["rebalance"] != "calendar_month_end" or not config["strategy"]["lower_rank_is_stronger"]:
+        raise ValueError("unsupported strategy assumptions in configuration")
+    if float(config["costs"]["other_fee_rate_per_side"]) != 0 or float(config["costs"]["minimum_commission"]) != 0:
+        raise ValueError("v1 engine does not support other fees or minimum commission")
+    if lot_size < 1 or float(config["portfolio"]["initial_capital"]) <= 0:
+        raise ValueError("invalid lot size or initial capital")
     summary_obj, summary_rows = read_dataset(run_dir / "summary.json", "backtest_summary")
     daily_obj, daily = read_dataset(run_dir / "daily.json", "backtest_daily")
     trades_obj, trades = read_dataset(run_dir / "trades.json", "backtest_trades")
@@ -49,6 +55,8 @@ def validate(run_dir: Path) -> dict[str, Any]:
     if summary_obj.get("universe", {}).get("membership_mode") != "current_filtered_universe_not_point_in_time":
         raise ValueError("universe limitation metadata missing")
     previous_date = None
+    previous_equity = None
+    previous_benchmark_nav = None
     for i, row in enumerate(daily):
         day = row["date"]
         if not isinstance(day, str) or (previous_date is not None and day <= previous_date):
@@ -60,6 +68,19 @@ def validate(run_dir: Path) -> dict[str, Any]:
             raise ValueError(f"invalid portfolio state at {day}")
         if abs(row["nav"] - row["equity"] / float(config["portfolio"]["initial_capital"])) > 1e-8:
             raise ValueError(f"NAV does not reconcile with equity at {day}")
+        if previous_equity is not None:
+            expected_return = row["equity"] / previous_equity - 1
+            if abs(row["daily_return"] - expected_return) > 1e-8:
+                raise ValueError(f"daily return does not reconcile with equity at {day}")
+            expected_turnover = row["traded_reference_notional"] / previous_equity
+            if abs(row["turnover"] - expected_turnover) > 1e-8:
+                raise ValueError(f"turnover does not reconcile with prior equity at {day}")
+        if previous_benchmark_nav is not None:
+            expected_benchmark_nav = previous_benchmark_nav * (1 + row["benchmark_daily_return"])
+            if abs(row["benchmark_nav"] - expected_benchmark_nav) > 1e-8:
+                raise ValueError(f"benchmark NAV does not reconcile at {day}")
+        previous_equity = row["equity"]
+        previous_benchmark_nav = row["benchmark_nav"]
     if daily[0]["daily_return"] != 0 or daily[0]["benchmark_daily_return"] != 0:
         raise ValueError("first backtest row must establish the initial NAV without a return")
     trade_dates = {row["date"] for row in daily}
@@ -71,6 +92,10 @@ def validate(run_dir: Path) -> dict[str, Any]:
         expected_fill = trade["reference_open"] * (1 + costs["slippage_rate_per_side"] if trade["side"] == "buy" else 1 - costs["slippage_rate_per_side"])
         if abs(trade["fill_price"] - expected_fill) > 1e-8:
             raise ValueError(f"slippage fill price mismatch at trade {i}")
+        if abs(trade["fill_notional"] - trade["quantity"] * trade["fill_price"]) > 1e-6:
+            raise ValueError(f"fill notional mismatch at trade {i}")
+        if abs(trade["reference_notional"] - trade["quantity"] * trade["reference_open"]) > 1e-6:
+            raise ValueError(f"reference notional mismatch at trade {i}")
         if abs(trade["commission"] - trade["fill_notional"] * costs["commission_rate_per_side"]) > 1e-6:
             raise ValueError(f"commission mismatch at trade {i}")
         if abs(trade["slippage_cost"] - trade["quantity"] * abs(trade["fill_price"] - trade["reference_open"])) > 1e-6:
@@ -79,6 +104,12 @@ def validate(run_dir: Path) -> dict[str, Any]:
         raise ValueError("summary counts do not reconcile")
     if abs(summary["total_return"] - (daily[-1]["nav"] - 1)) > 1e-8:
         raise ValueError("summary total return does not reconcile with NAV")
+    if abs(summary["total_cost"] - (summary["total_commission"] + summary["total_slippage_cost"])) > 1e-6:
+        raise ValueError("total cost does not reconcile")
+    if abs(summary["final_equity"] - daily[-1]["equity"]) > 1e-6:
+        raise ValueError("final equity does not reconcile")
+    if summary["max_drawdown"] > 1e-9:
+        raise ValueError("maximum drawdown must be non-positive")
     if abs(summary["total_commission"] - sum(row["commission"] for row in daily)) > 1e-6:
         raise ValueError("commission total does not reconcile")
     if abs(summary["total_slippage_cost"] - sum(row["slippage_cost"] for row in daily)) > 1e-6:
