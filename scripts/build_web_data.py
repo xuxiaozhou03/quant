@@ -105,7 +105,7 @@ def build_market_leaders() -> dict[str, Any]:
             value = row.get("return_1d")
             compact = {
                 "code": code, "name": etf.get("name"), "category_id": category_id,
-                "category_name": category_name, "return_1d": value,
+                "category_name": category_name, "category_parent_name": parent_name, "return_1d": value,
                 "return_5d": row.get("return_5d"), "return_20d": row.get("return_20d"),
                 "return_60d": row.get("return_60d")
             }
