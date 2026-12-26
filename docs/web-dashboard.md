@@ -75,3 +75,8 @@ Pages 部署前 CI 必须通过浏览器 smoke test。测试使用与线上相�
 `node scripts/test_web_smoke.mjs`
 
 最近一次 smoke test 覆盖 442 只 ETF、13 个回测运行；7 个页面/路由场景、5 类交互和 4 类异常/边界场景均通过，未发现页面异常或正常数据请求失败。
+
+
+## 7. 研究版本追溯
+
+当仓库中存在 data/provenance/ 阶段元数据时，build_web_data.py 会复制元数据并生成 provenance/index.json。站点顶部的“版本追溯”链接会在 manifest 声明该索引时显示，可查看各阶段生成时间、源 commit、配置指纹和 GitHub Actions run 信息。manifest.data_version 则标识当前 Pages 静态数据构建所使用的仓库 commit。
