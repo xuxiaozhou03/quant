@@ -8,12 +8,6 @@ on:
       - "scripts/validate_robustness.py"
       - "tests/test_robustness.py"
       - "config/robustness.json"
-      - "config/backtest.json"
-      - "scripts/run_backtest.py"
-      - "data/backtests/momentum_top10_monthly_v1/**"
-      - "data/features/etf/**"
-      - "data/klines/**"
-      - "data/analysis/market/daily.json"
       - ".github/workflows/build-robustness.yml"
   workflow_run:
     workflows: ["Build backtest"]
