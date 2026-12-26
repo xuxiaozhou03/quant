@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "stage": "portfolio",
+  "generated_at": "2026-12-26T05:59:48.232436+00:00",
+  "source_commit": "e81d2795f8e777257a6b9615336382cce44b4eaa",
+  "data_version": "e81d2795f8e777257a6b9615336382cce44b4eaa",
+  "workflow": {
+    "repository": "xuxiaozhou03/quant",
+    "run_id": "51906030739",
+    "run_attempt": "1",
+    "run_url": "https://github.com/xuxiaozhou03/quant/actions/runs/51906030739"
+  },
+  "configs": [
+    {
+      "path": "config/portfolio.json",
+      "sha256": "9c056351b652eb3c8eada75db5c338e390379bb1fcd412930dc8c468a59c4765"
+    },
+    {
+      "path": "config/backtest.json",
+      "sha256": "21548c5f892888e200be1f46ff17be51123443c0001cd90feb575d0c1d0a568d"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "data/backtests/momentum_top10_monthly_v1",
+      "kind": "directory",
+      "file_count": 5,
+      "size_bytes": 4604890,
+      "file_listing_sha256": "0a3324fa7f3a6d324af6f1d9ec68ac86ef9591b806853dded147e1ec64696034"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "data/portfolio",
+      "kind": "directory",
+      "file_count": 4,
+      "size_bytes": 200340,
+      "file_listing_sha256": "bd08cbb518e386697d949628f39b0844881ec7d7a2d185b00e3c484fbfa7acfb"
+    },
+    {
+      "path": "data/backtests",
+      "kind": "directory",
+      "file_count": 65,
+      "size_bytes": 57329394,
+      "file_listing_sha256": "bb67b42faf48e88560e070ee19a8d79831d4ec41bccd2575488a69ec50899b9e"
+    }
+  ]
+}
