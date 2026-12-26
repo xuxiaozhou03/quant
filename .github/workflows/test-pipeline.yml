@@ -1,0 +1,32 @@
+name: Test unified research pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "config/pipeline.json"
+      - "scripts/run_pipeline.py"
+      - "tests/test_pipeline_runner.py"
+      - ".github/workflows/test-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate pipeline runner syntax
+        run: python -m py_compile scripts/run_pipeline.py
+      - name: Validate default pipeline plan
+        run: python scripts/run_pipeline.py
+      - name: Run pipeline configuration tests
+        run: python -m unittest discover -s tests -p "test_pipeline_runner.py" -v
