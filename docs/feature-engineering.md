@@ -29,10 +29,7 @@ All rolling windows use trading observations, not calendar days. A feature for d
 
 ### Returns and price position
 - `return_{N}d`: close[T] / close[T-N] - 1; N in 1, 5, 20, 60, 120, 250.
-- `price_high_{N}d`, `price_low_{N}d`: rolling max(high) and min(low), N in 20, 60, 250.
 - `price_position_{N}d`: (close - rolling_low) / (rolling_high - rolling_low), N in 20, 60, 250; null if range is zero.
-- `distance_from_high_{N}d`: close / rolling_high - 1, N in 20, 60, 250.
-- `distance_from_low_{N}d`: close / rolling_low - 1, N in 20, 60, 250.
 
 ### Risk
 - `volatility_{N}d`: sample standard deviation of daily simple returns over N observations * sqrt(252), N in 20, 60, 250.
@@ -68,8 +65,6 @@ Store the following rank fields in the same ETF daily record:
 - Drawdown: `max_drawdown_{N}d_rank`, N in 20, 60, 250; descending (a drawdown closer to zero is better).
 - Liquidity: `amount_ma_{N}d_rank`, N in 20, 60; descending.
 - Valuation: `pe_percentile_rank`, `pb_percentile_rank`, `ps_percentile_rank`; ascending (lower own-history valuation percentile ranks first).
-- Relative performance: `excess_return_{N}d_rank`, N in 20, 60, 250; descending.
-- Tracking quality: `tracking_error_{N}d_rank`, N in 20, 60, 250; ascending.
 
 Ranking rules:
 - Rank independently for each date and each metric.
