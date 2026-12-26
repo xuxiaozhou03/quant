@@ -68,6 +68,8 @@ def validate() -> dict[str, int]:
         validate_backtest(run_dir, config_override=run_config)
         if run_config["strategy"]["weighting"] != scenario_row["weighting"]:
             raise ValueError(f"{scenario_id}: weighting mismatch")
+        if run_config["strategy"]["holdings_count"] != config["holdings_count"] or abs(run_config["strategy"]["max_position_weight"] - config["max_position_weight"]) > 1e-12:
+            raise ValueError(f"{scenario_id}: portfolio constraints mismatch")
         if run_config["strategy"].get("risk_measure") != scenario_row["risk_measure"]:
             raise ValueError(f"{scenario_id}: risk measure mismatch")
         if bool(run_config.get("risk_controls", {}).get("enabled")) != bool(scenario_row["drawdown_guard"]):
@@ -89,6 +91,9 @@ def validate() -> dict[str, int]:
         valid = [row["average_pairwise_correlation"] for row in rows if row["average_pairwise_correlation"] is not None]
         expected_corr = statistics.fmean(valid) if valid else None
         actual_corr = scenario_row["average_pairwise_correlation"]
+        expected_pairs = statistics.fmean([row["valid_pair_count"] for row in rows]) if rows else 0.0
+        if abs(scenario_row["average_valid_correlation_pairs"] - expected_pairs) > 1e-8:
+            raise ValueError(f"{scenario_id}: average correlation pair count mismatch")
         if expected_corr is None:
             if actual_corr is not None:
                 raise ValueError(f"{scenario_id}: unexpected average correlation")
