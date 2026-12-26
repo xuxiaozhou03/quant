@@ -88,7 +88,7 @@ python scripts/run_pipeline.py --from-stage backtest --to-stage portfolio --exec
 - --skip-tests：跳过统一单元测试（默认运行完整测试集）。
 - --config：指定流水线配置文件。
 
-统一入口会检查当前阶段所需输入路径，逐条执行配置命令，遇到首个失败立即停止。每次执行会在 output/pipeline-runs/ 写入 JSON 运行记录，包含代码 commit、配置文件 SHA-256、命令、返回码、时间和最终状态。该目录是运行日志，不作为研究数据提交。
+统一入口会检查当前阶段所需输入路径，逐条执行配置命令，并按阶段配置命令超时上限；遇到首个失败立即停止。每次执行会在 output/pipeline-runs/ 写入 JSON 运行记录，包含代码 commit、配置文件 SHA-256、命令、返回码、时间和最终状态。该目录是运行日志，不作为研究数据提交。
 
 统一入口不会自动 git commit。确认结果和校验通过后，再按仓库正常 Git 流程提交。
 
