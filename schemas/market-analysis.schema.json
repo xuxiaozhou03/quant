@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xuxiaozhou03.github.io/quant/schemas/market-analysis.schema.json",
+  "title": "Quant market analysis compact dataset",
+  "description": "Schema contract for data/analysis/market/daily.json and data/analysis/etf/latest.json. Dataset-specific fields are fixed by analysis_definitions.json.",
+  "type": "object",
+  "required": ["schema_version", "dataset", "fields", "data"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "dataset": { "enum": ["market_daily", "etf_latest"] },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "feature_date": { "type": "string", "format": "date" },
+    "universe": {
+      "type": "object",
+      "required": ["name", "etf_count", "membership_mode"],
+      "properties": {
+        "name": { "type": "string" },
+        "etf_count": { "type": "integer", "minimum": 0 },
+        "membership_mode": { "const": "current_filtered_universe_not_point_in_time" }
+      },
+      "additionalProperties": false
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "data": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": ["string", "number", "integer", "null"] }
+      }
+    }
+  },
+  "additionalProperties": false
+}
