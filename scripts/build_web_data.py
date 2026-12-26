@@ -92,12 +92,14 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
             })
 
     status = read_json(OUTPUT / "status.json") if (OUTPUT / "status.json").is_file() else {}
+    feature_dates = [row.get("feature_date") for row in latest_by_code.values() if row.get("feature_date")]
+    latest_feature_date = max(feature_dates) if feature_dates else None
     return {
         "schema_version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "data_version": commit_sha or "local",
         "base_path": base_path,
-        "latest_feature_date": etf_latest.get("feature_date"),
+        "latest_feature_date": latest_feature_date,
         "universe": {
             "etf_count": len(etfs),
             "membership_mode": "current_filtered_universe_not_point_in_time",
