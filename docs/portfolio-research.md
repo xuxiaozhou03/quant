@@ -11,10 +11,12 @@ All scenarios use the same signal dates, next-global-trading-date open execution
 1. Equal weight: equal target weight across the selected and tradable Top10.
 2. Inverse volatility: target weights proportional to 1 / date-T 20-day realized volatility.
 3. Inverse downside volatility: target weights proportional to 1 / date-T 20-day downside volatility.
-4. Equal weight plus drawdown guard.
-5. Inverse volatility plus drawdown guard.
+4. Covariance-based equal risk contribution (risk parity) using the trailing 60 common ETF return observations; if fewer than 30 common observations exist, the implementation falls back to equal weights.
+5. Equal weight with a 15% annualized portfolio-volatility target. Estimated volatility uses the trailing 60 common return observations; exposure is scaled down to min(100%, target volatility / estimated volatility), with no leverage. If the estimate is unavailable, exposure is held in cash.
+6. Equal weight plus drawdown guard.
+7. Inverse volatility plus drawdown guard.
 
-Inverse-volatility weighting is a transparent risk proxy, not full risk parity: it does not equalize covariance-aware risk contributions.
+Inverse-volatility weighting is a single-asset risk proxy. The separate risk-parity scenario uses a covariance matrix and an iterative equal-risk-contribution solver. The volatility-target scenario scales gross exposure based on the estimated covariance-aware portfolio volatility.
 
 ## 3. Constraints
 
@@ -33,7 +35,7 @@ The drawdown guard is checked at each monthly rebalance using the portfolio's pr
 - Drawdown at least 20%: cap target gross exposure at 50%.
 - Drawdown at least 30%: cap target gross exposure at 25%.
 
-The guard acts only at the next scheduled monthly rebalance; it does not force intramonth liquidation. This is a predeclared rule for sensitivity testing, not an optimized threshold.
+The guard acts only at the next scheduled monthly rebalance; it does not force intramonth liquidation. When both a volatility target and drawdown guard are enabled, the lower exposure limit applies. This is a predeclared rule for sensitivity testing, not an optimized threshold.
 
 ## 5. Portfolio diagnostics
 
