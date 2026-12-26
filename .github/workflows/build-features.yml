@@ -1,6 +1,10 @@
 name: Build ETF features
 
 on:
+  push:
+    paths:
+      - "scripts/build_features.py"
+      - ".github/workflows/build-features.yml"
   workflow_run:
     workflows: ["Collect ETF data"]
     types: [completed]
