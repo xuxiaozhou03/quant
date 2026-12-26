@@ -52,6 +52,8 @@ def build_signal_schedule(
     features_by_code: dict[str, dict[str, dict[str, Any]]],
     market_dates: list[str],
     holdings_count: int,
+    signal_field: str = "return_20d_rank",
+    lower_rank_is_stronger: bool = True,
 ) -> tuple[dict[str, tuple[str, list[str]]], str]:
     positions = {day: i for i, day in enumerate(market_dates)}
     schedule: dict[str, tuple[str, list[str]]] = {}
@@ -61,10 +63,10 @@ def build_signal_schedule(
         for etf in etfs:
             code = str(etf["code"])
             row = features_by_code.get(code, {}).get(signal_date)
-            rank = finite(row.get("return_20d_rank")) if row else None
+            rank = finite(row.get(signal_field)) if row else None
             if rank is not None:
                 candidates.append((rank, code))
-        candidates.sort(key=lambda item: (item[0], item[1]))
+        candidates.sort(key=lambda item: (item[0] if lower_rank_is_stronger else -item[0], item[1]))
         if len(candidates) < holdings_count:
             continue
         signal_index = positions[signal_date]
@@ -128,7 +130,11 @@ def run_backtest() -> dict[str, Any]:
     if len(market_dates) < 2:
         raise ValueError("not enough ETF market dates")
 
-    schedule, start_signal_date = build_signal_schedule(etfs, features_by_code, market_dates, holdings_count)
+    schedule, start_signal_date = build_signal_schedule(
+        etfs, features_by_code, market_dates, holdings_count,
+        signal_field=strategy["signal_field"],
+        lower_rank_is_stronger=bool(strategy["lower_rank_is_stronger"]),
+    )
     start_index = market_dates.index(start_signal_date)
     dates = market_dates[start_index:]
 
