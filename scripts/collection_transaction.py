@@ -68,15 +68,16 @@ def _validate_stage(stage_data: Path) -> None:
             raise ValueError(f"collection transaction missing K-line file: {code}")
         validate_kline(json.loads(kline_path.read_text(encoding="utf-8")), code)
     valuation_root = stage_data / "valuation"
-    for index_code in indexes:
-        for kind in ("PE", "PB", "PS"):
-            path = valuation_root / index_code / f"{kind}.json"
-            if path.is_file():
-                validate_valuation(
-                    json.loads(path.read_text(encoding="utf-8")),
-                    expected_code=index_code,
-                    expected_kind=kind,
-                )
+    if valuation_root.is_dir():
+        for index_code in indexes:
+            for kind in ("PE", "PB", "PS"):
+                path = valuation_root / index_code / f"{kind}.json"
+                if path.is_file():
+                    validate_valuation(
+                        json.loads(path.read_text(encoding="utf-8")),
+                        expected_code=index_code,
+                        expected_kind=kind,
+                    )
 
 
 def _reconcile_failed_status(data_dir: Path, stage_data: Path, force: bool) -> None:
