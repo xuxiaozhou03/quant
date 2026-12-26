@@ -27,9 +27,14 @@ try {
   await waitHeading("市场总览");
   assert.match(await heading().textContent(), /市场总览/);
   assert.match(await page.locator("#data-status-text").textContent(), /ETFs/);
-  const marketHistory = await page.evaluate(async () => (await fetch("./data/market/daily_leaders.json")).json());
-  if (marketHistory.dates.length > 2) {
-    const historicalDate = marketHistory.dates[marketHistory.dates.length - 2].date;
+  const marketHistory = await page.evaluate(async () => {
+    const index = await (await fetch("./data/market/daily_leaders/index.json")).json();
+    const year = new Date().getFullYear().toString();
+    const path = index.years[year] || Object.values(index.years).at(-1);
+    return path ? (await (await fetch("./data/" + path)).json()).dates : [];
+  });
+  if (marketHistory.length > 2) {
+    const historicalDate = marketHistory[marketHistory.length - 2].date;
     await page.locator("#market-date").fill(historicalDate);
     await page.locator("#market-date").dispatchEvent("change");
     assert.equal(await page.locator("#market-date").inputValue(), historicalDate, "market overview should switch trading dates");
