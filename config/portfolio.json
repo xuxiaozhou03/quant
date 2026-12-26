@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "common_start_date": "2010-07-30",
+  "baseline_run_id": "momentum_top10_monthly_v1",
+  "holdings_count": 10,
+  "max_position_weight": 0.2,
+  "max_gross_exposure": 1,
+  "scenarios": [
+    {
+      "id": "portfolio_equal_top10",
+      "weighting": "equal",
+      "risk_measure": null,
+      "drawdown_guard": []
+    },
+    {
+      "id": "portfolio_inverse_vol_top10",
+      "weighting": "inverse_volatility",
+      "risk_measure": "volatility_20d",
+      "drawdown_guard": []
+    },
+    {
+      "id": "portfolio_inverse_downside_vol_top10",
+      "weighting": "inverse_downside_volatility",
+      "risk_measure": "downside_volatility_20d",
+      "drawdown_guard": []
+    },
+    {
+      "id": "portfolio_equal_dd_guard_top10",
+      "weighting": "equal",
+      "risk_measure": null,
+      "drawdown_guard": [
+        {
+          "drawdown_threshold": 0.2,
+          "max_gross_exposure": 0.5
+        },
+        {
+          "drawdown_threshold": 0.3,
+          "max_gross_exposure": 0.25
+        }
+      ]
+    },
+    {
+      "id": "portfolio_inverse_vol_dd_guard_top10",
+      "weighting": "inverse_volatility",
+      "risk_measure": "volatility_20d",
+      "drawdown_guard": [
+        {
+          "drawdown_threshold": 0.2,
+          "max_gross_exposure": 0.5
+        },
+        {
+          "drawdown_threshold": 0.3,
+          "max_gross_exposure": 0.25
+        }
+      ]
+    }
+  ],
+  "evaluation": {
+    "risk_free_rate": 0,
+    "annualization_days": 252,
+    "correlation_lookback_observations": 60,
+    "report_metrics": [
+      "annualized_return",
+      "annualized_volatility",
+      "sharpe",
+      "max_drawdown",
+      "turnover",
+      "average_gross_exposure",
+      "average_cash_weight",
+      "average_hhi",
+      "average_top3_weight",
+      "average_pairwise_correlation"
+    ]
+  }
+}
