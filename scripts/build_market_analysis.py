@@ -22,6 +22,8 @@ CONFIG = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
 MIN_TREND_SAMPLE = int(CONFIG["trend"]["minimum_valid_etfs"])
 RISK_LOOKBACK = int(CONFIG["risk"]["lookback_market_dates"])
 MIN_RISK_HISTORY = int(CONFIG["risk"]["minimum_valid_history"])
+STRONG_RETURN_THRESHOLD = float(CONFIG["trend"]["strong_median_return_20d_gt"])
+WEAK_RETURN_THRESHOLD = float(CONFIG["trend"]["weak_median_return_20d_lt"])
 STRONG_BREADTH = float(CONFIG["trend"]["strong_advancing_ratio_gte"])
 WEAK_BREADTH = float(CONFIG["trend"]["weak_advancing_ratio_lte"])
 RISK_HIGH_PERCENTILE = float(CONFIG["risk"]["high_percentile_gte"])
@@ -195,13 +197,13 @@ def market_daily_rows(
                 f"有效20日收益样本 {len(trend_values)}，至少需要 {MIN_TREND_SAMPLE}；"
                 "或趋势统计量缺失"
             )
-        elif trend_median > 0 and trend_breadth >= STRONG_BREADTH:
+        elif trend_median > STRONG_RETURN_THRESHOLD and trend_breadth >= STRONG_BREADTH:
             row["trend_state"] = "strong"
             row["trend_reason"] = (
                 f"20日收益中位数 {trend_median:.6f} > 0，"
                 f"上涨比例 {trend_breadth:.4f} >= {STRONG_BREADTH:.2f}"
             )
-        elif trend_median < 0 and trend_breadth <= WEAK_BREADTH:
+        elif trend_median < WEAK_RETURN_THRESHOLD and trend_breadth <= WEAK_BREADTH:
             row["trend_state"] = "weak"
             row["trend_reason"] = (
                 f"20日收益中位数 {trend_median:.6f} < 0，"
@@ -455,9 +457,9 @@ def build() -> dict[str, int | str]:
         "return_windows": list(RETURN_WINDOWS),
         "trend": {
             "minimum_valid_etfs": MIN_TREND_SAMPLE,
-            "strong_median_return_20d_gt": float(CONFIG["trend"]["strong_median_return_20d_gt"]),
+            "strong_median_return_20d_gt": STRONG_RETURN_THRESHOLD,
             "strong_advancing_ratio_gte": STRONG_BREADTH,
-            "weak_median_return_20d_lt": float(CONFIG["trend"]["weak_median_return_20d_lt"]),
+            "weak_median_return_20d_lt": WEAK_RETURN_THRESHOLD,
             "weak_advancing_ratio_lte": WEAK_BREADTH,
         },
         "strength": {
