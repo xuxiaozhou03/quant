@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "python": "3.12",
+  "default_range": {
+    "from_stage": "features",
+    "to_stage": "web"
+  },
+  "tests": [
+    ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
+  ],
+  "stage_order": [
+    "collection",
+    "features",
+    "market_analysis",
+    "signal_research",
+    "backtest",
+    "robustness",
+    "portfolio",
+    "web"
+  ],
+  "stages": {
+    "collection": {
+      "description": "采集 ETF 列表、K 线和指数估值；仅全量成功后事务提交。",
+      "depends_on": [],
+      "required_outputs": [],
+      "configs": [],
+      "commands": [
+        ["python", "scripts/run_collector.py"]
+      ],
+      "timeout_minutes": 360,
+      "network": true
+    },
+    "features": {
+      "description": "生成 ETF/指数纵向特征和横截面排名。",
+      "depends_on": ["collection"],
+      "required_outputs": ["data/etf/list.json", "data/klines", "data/valuation"],
+      "configs": [],
+      "commands": [
+        ["python", "scripts/build_features.py"],
+        ["python", "scripts/validate_features.py"]
+      ],
+      "timeout_minutes": 120,
+      "network": false
+    },
+    "market_analysis": {
+      "description": "构建市场状态、广度、ETF 强弱/风险和指数估值分析。",
+      "depends_on": ["features"],
+      "required_outputs": ["data/features/etf", "data/features/index"],
+      "configs": ["config/market_analysis.json"],
+      "commands": [
+        ["python", "scripts/build_market_analysis.py"],
+        ["python", "scripts/validate_market_analysis.py"]
+      ],
+      "timeout_minutes": 45,
+      "network": false
+    },
+    "signal_research": {
+      "description": "构建探索性信号研究结果。",
+      "depends_on": ["market_analysis"],
+      "required_outputs": ["data/analysis/market/daily.json", "data/features/etf", "data/klines"],
+      "configs": ["research/hypotheses.json"],
+      "commands": [
+        ["python", "scripts/validate_research_hypotheses.py"],
+        ["python", "scripts/build_signal_research.py"],
+        ["python", "scripts/validate_signal_research.py"]
+      ],
+      "timeout_minutes": 90,
+      "network": false
+    },
+    "backtest": {
+      "description": "运行月度动量基线回测并校验账务与结果。",
+      "depends_on": ["features"],
+      "required_outputs": ["data/features/etf", "data/klines"],
+      "configs": ["config/backtest.json"],
+      "commands": [
+        ["python", "scripts/run_backtest.py"],
+        ["python", "scripts/validate_backtest.py"]
+      ],
+      "timeout_minutes": 90,
+      "network": false
+    },
+    "robustness": {
+      "description": "运行参数、成本、时间分段和滚动窗口稳健性诊断。",
+      "depends_on": ["backtest"],
+      "required_outputs": ["data/backtests/momentum_top10_monthly_v1"],
+      "configs": ["config/robustness.json", "config/backtest.json"],
+      "commands": [
+        ["python", "scripts/run_robustness.py"],
+        ["python", "scripts/validate_robustness.py"]
+      ],
+      "timeout_minutes": 180,
+      "network": false
+    },
+    "portfolio": {
+      "description": "运行组合权重、风险预算和组合风险控制研究。",
+      "depends_on": ["backtest"],
+      "required_outputs": ["data/backtests/momentum_top10_monthly_v1"],
+      "configs": ["config/portfolio.json", "config/backtest.json"],
+      "commands": [
+        ["python", "scripts/run_portfolio_scenarios.py"],
+        ["python", "scripts/validate_portfolio.py"]
+      ],
+      "timeout_minutes": 180,
+      "network": false
+    },
+    "web": {
+      "description": "生成 Pages 静态数据 manifest 并验证所有资源引用。",
+      "depends_on": ["market_analysis", "signal_research", "robustness", "portfolio"],
+      "required_outputs": [
+        "data/analysis/market/daily.json",
+        "data/backtests",
+        "data/robustness",
+        "data/portfolio"
+      ],
+      "configs": [],
+      "commands": [
+        ["python", "scripts/build_web_data.py", "--base-path", "/quant/"],
+        ["python", "scripts/validate_web_data.py"],
+        ["node", "--check", "web/app.js"]
+      ],
+      "timeout_minutes": 90,
+      "network": false
+    }
+  }
+}
