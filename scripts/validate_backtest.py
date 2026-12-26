@@ -41,6 +41,9 @@ def validate(run_dir: Path, config_override: dict[str, Any] | None = None) -> di
         raise ValueError("unsupported strategy assumptions in configuration")
     if not 0 < float(config["strategy"].get("max_position_weight", 1.0)) <= 1:
         raise ValueError("invalid maximum position weight")
+    turnover_cap = config["strategy"].get("max_turnover_per_rebalance")
+    if turnover_cap is not None and not 0 < float(turnover_cap) <= 2:
+        raise ValueError("invalid turnover cap")
     if config["strategy"]["weighting"] == "inverse_volatility" and config["strategy"].get("risk_measure") != "volatility_20d":
         raise ValueError("inverse-volatility weighting requires volatility_20d")
     if config["strategy"]["weighting"] == "inverse_downside_volatility" and config["strategy"].get("risk_measure") != "downside_volatility_20d":
