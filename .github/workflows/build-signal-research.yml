@@ -50,6 +50,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate hypothesis catalogue
         run: python scripts/validate_research_hypotheses.py
+      - name: Record reproducibility metadata
+        run: python scripts/write_provenance.py --stage signal_research --output data/provenance/signal_research.json --config research/hypotheses.json --input data/features --input data/klines --input data/analysis/market/daily.json --artifact data/research/signal_study
       - name: Build signal research
         run: python scripts/build_signal_research.py
       - name: Validate signal research
