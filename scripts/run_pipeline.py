@@ -72,7 +72,7 @@ def execute(config: dict[str, Any], selected: list[str], *, force: bool = False,
             skip_tests: bool = False) -> dict[str, Any]:
     started = datetime.now(timezone.utc).isoformat()
     commit = git_commit()
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     record: dict[str, Any] = {
         "schema_version": 1,
         "run_id": run_id,
@@ -119,7 +119,25 @@ def execute(config: dict[str, Any], selected: list[str], *, force: bool = False,
                 if stage_id == "web" and actual[:2] == ["python", "scripts/build_web_data.py"]:
                     actual.extend(["--commit", commit])
                 print("$ " + " ".join(actual), flush=True)
-                result = subprocess.run(actual, cwd=ROOT, env=env, check=False)
+                try:
+                    result = subprocess.run(
+                        actual,
+                        cwd=ROOT,
+                        env=env,
+                        check=False,
+                        timeout=int(stage.get("timeout_minutes", 60)) * 60,
+                    )
+                except subprocess.TimeoutExpired:
+                    stage_record["commands"].append({
+                        "command": actual,
+                        "return_code": None,
+                        "timed_out": True,
+                    })
+                    stage_record["status"] = "failed"
+                    stage_record["error"] = f"command timed out after {stage.get('timeout_minutes', 60)} minutes"
+                    stage_record["finished_at"] = datetime.now(timezone.utc).isoformat()
+                    record["stages"].append(stage_record)
+                    raise RuntimeError(f"{stage_id} timed out: {' '.join(actual)}")
                 stage_record["commands"].append({
                     "command": actual,
                     "return_code": result.returncode,
@@ -145,8 +163,8 @@ def execute(config: dict[str, Any], selected: list[str], *, force: bool = False,
         log_dir = ROOT / "output" / "pipeline-runs"
         log_dir.mkdir(parents=True, exist_ok=True)
         log_path = log_dir / f"{run_id}.json"
-        log_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         record["log_path"] = str(log_path.relative_to(ROOT))
+        log_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("\nPipeline " + record["status"] + f"; log: {record['log_path']}", flush=True)
     return record
 
