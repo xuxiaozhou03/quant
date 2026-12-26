@@ -1,11 +1,14 @@
+import json
 import sys
+import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_market_analysis import (
-    breadth, market_daily_rows, quantile, latest_etf_panel,
+    breadth, market_daily_rows, quantile, latest_etf_panel, index_valuation_panel,
 )
 
 
@@ -76,6 +79,33 @@ class MarketAnalysisTests(unittest.TestCase):
         row = dict(zip(fields, output[0]))
         self.assertEqual(row["trend_state"], "insufficient")
         self.assertEqual(row["market_state"], "insufficient")
+
+    def test_index_valuation_is_exact_date_aligned_and_descriptive(self):
+        etf = {"code": "A", "index_code": "IDX", "index_name": "Index"}
+        index_fields = ["date", "pe_value", "pe_percentile", "pe_change_20d", "pe_zscore",
+                        "pb_value", "pb_percentile", "pb_change_20d", "pb_zscore",
+                        "ps_value", "ps_percentile", "ps_change_20d", "ps_zscore"]
+        index_data = []
+        etf_rows = []
+        start = date(2026, 1, 1)
+        for i in range(30):
+            day = (start + timedelta(days=i)).isoformat()
+            index_data.append([day, 10 + i, float(i), 0.01, 0.1,
+                               1 + i / 100, float(i), 0.01, 0.1,
+                               2 + i / 100, float(i), 0.01, 0.1])
+            etf_rows.append({"date": day, "return_20d": float(i) / 100})
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "IDX.json").write_text(json.dumps({"fields": index_fields, "data": index_data}), encoding="utf-8")
+            with patch("build_market_analysis.FEATURES", root):
+                fields, rows = index_valuation_panel([etf], {"A": etf_rows})
+        result = dict(zip(fields, rows[0]))
+        self.assertEqual(result["valuation_level"], "tracking_index")
+        self.assertEqual(result["feature_date"], (start + timedelta(days=29)).isoformat())
+        self.assertEqual(result["pe_percentile_return_20d_pair_count"], 30)
+        self.assertAlmostEqual(result["pe_percentile_return_20d_correlation"], 1.0)
+        self.assertAlmostEqual(result["pb_percentile_return_20d_correlation"], 1.0)
+        self.assertAlmostEqual(result["ps_percentile_return_20d_correlation"], 1.0)
 
     def test_latest_panel_uses_one_global_latest_date_and_no_aggregate_score(self):
         etfs = [
