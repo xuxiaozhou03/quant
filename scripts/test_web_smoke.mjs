@@ -28,8 +28,9 @@ try {
   assert.match(await heading().textContent(), /市场总览/);
   assert.match(await page.locator("#data-status-text").textContent(), /ETFs/);
   const marketHistory = await page.evaluate(async () => {
+    const manifest = await (await fetch("./data/manifest.json")).json();
     const index = await (await fetch("./data/market/daily_leaders/index.json")).json();
-    const year = new Date().getFullYear().toString();
+    const year = manifest.latest_feature_date.slice(0,4);
     const path = index.years[year] || Object.values(index.years).at(-1);
     return path ? (await (await fetch("./data/" + path)).json()).dates : [];
   });
