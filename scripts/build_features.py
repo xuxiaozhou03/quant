@@ -214,8 +214,15 @@ def competition_ranks(records: dict[str, list[dict[str, Any]]]) -> None:
 
     for day_rows in by_date.values():
         for feature, descending in specs.items():
-            valid = [(code, row, finite(row.get(feature))) for code, row in day_rows]
-            valid = [(code, row, value) for code, row, value in valid if value is not None]
+            # Rank on the same 8-decimal precision that is persisted to JSON.
+            # Otherwise distinct raw floats can collapse to equal stored values
+            # while retaining different ranks.
+            valid = []
+            for code, row in day_rows:
+                value = finite(row.get(feature))
+                if value is not None:
+                    value = round(value, 8)
+                    valid.append((code, row, value))
             valid.sort(key=lambda x: x[2], reverse=descending)
             previous_value = object()
             rank = 0
