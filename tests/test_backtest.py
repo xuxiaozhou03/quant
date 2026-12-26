@@ -14,9 +14,9 @@ class BacktestTests(unittest.TestCase):
     def test_schedule_executes_on_next_global_market_date(self):
         etfs = [{"code": "A"}, {"code": "B"}, {"code": "C"}]
         features = {
-            "A": {"2026-01-30": {"return_20d_rank": 1}},
-            "B": {"2026-01-30": {"return_20d_rank": 2}},
-            "C": {"2026-01-30": {"return_20d_rank": 3}},
+            "A": {"2026-01-30": {"return_20d_rank": 1}, "2026-02-27": {"return_20d_rank": 2}},
+            "B": {"2026-01-30": {"return_20d_rank": 2}, "2026-02-27": {"return_20d_rank": 1}},
+            "C": {"2026-01-30": {"return_20d_rank": 3}, "2026-02-27": {"return_20d_rank": 3}},
         }
         dates = ["2026-01-30", "2026-02-02", "2026-02-27", "2026-03-02"]
         schedule, start = build_signal_schedule(etfs, features, dates, 2)
