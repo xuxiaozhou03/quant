@@ -3,7 +3,7 @@
   "status": "exploratory_portfolio_overlay_not_strategy_validation",
   "common_start_date": "2010-07-30",
   "scenario_count": 7,
-  "correlation_rebalance_observations": 1379,
+  "correlation_rebalance_observations": 1376,
   "correlation_lookback_observations": 60,
   "portfolio_config": {
     "version": 1,
