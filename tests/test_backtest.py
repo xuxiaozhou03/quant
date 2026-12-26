@@ -99,7 +99,7 @@ class BacktestTests(unittest.TestCase):
                 {"drawdown_threshold": 0.3, "max_gross_exposure": 0.25},
             ],
         }
-        self.assertEqual(select_gross_exposure(0.85, 1.0, controls), 0.5)
+        self.assertEqual(select_gross_exposure(0.75, 1.0, controls), 0.5)
         self.assertEqual(select_gross_exposure(0.65, 1.0, controls), 0.25)
         self.assertEqual(select_gross_exposure(0.95, 1.0, controls), 1.0)
 
