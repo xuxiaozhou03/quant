@@ -48,6 +48,8 @@ def validate() -> dict[str, int]:
         raise ValueError("portfolio scenario coverage mismatch")
     if definitions.get("scenario_count") != len(expected_ids):
         raise ValueError("portfolio scenario count metadata mismatch")
+    if definitions.get("period_rows") != len(periods):
+        raise ValueError("portfolio period metadata mismatch")
     expected_period_ids = {item["id"] for item in config["splits"]}
     if len(periods) != len(expected_ids) * len(expected_period_ids):
         raise ValueError("portfolio period coverage mismatch")
@@ -118,6 +120,9 @@ def validate() -> dict[str, int]:
         if {row["period"] for row in scenario_periods} != expected_period_ids:
             raise ValueError(f"{scenario_id}: missing period split")
         for row in scenario_periods:
+            split = next(item for item in config["splits"] if item["id"] == row["period"])
+            if row["start"] != split["start"] or row["end"] != split["end"]:
+                raise ValueError(f"{scenario_id}: period date mismatch")
             if row["valid_days"] < 1 or row["max_drawdown"] > 1e-9:
                 raise ValueError(f"{scenario_id}: invalid period metrics")
     return {"scenarios": len(scenarios), "correlation_observations": len(correlations), "period_rows": len(periods)}
