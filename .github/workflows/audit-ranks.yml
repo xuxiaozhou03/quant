@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "scripts/audit_ranks.py"
+      - "data/features/etf/**"
       - ".github/workflows/audit-ranks.yml"
   workflow_dispatch:
 
