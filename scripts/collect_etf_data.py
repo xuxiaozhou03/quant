@@ -324,6 +324,7 @@ def run():
         write_status(status)
         counts={"success":0,"partial":0,"empty":0,"failed":0,"skipped":0}
         pending=[]
+        unresolved_skipped=0
         for key,kind,code in tasks:
             old=status["tasks"].get(key,{})
             if FORCE and resume_force and old.get("status")=="success":
@@ -331,6 +332,8 @@ def run():
                 continue
             if not FORCE and old.get("status") in ("failed","empty","partial") and not retry_due(old):
                 counts["skipped"]+=1
+                if old.get("status") in ("failed","partial"):
+                    unresolved_skipped+=1
                 continue
             pending.append((key,kind,code))
         def execute(task):
@@ -350,7 +353,7 @@ def run():
             finally:
                 print(f"Task finished: {key} elapsed={time.monotonic()-task_started:.1f}s",flush=True)
         # Mark each task running only when a worker actually starts it.
-        print(f"Dispatching {len(pending)} tasks with max_workers={MAX_WORKERS}; resumed={resume_force}; checkpoint_every={CHECKPOINT_EVERY} tasks or {CHECKPOINT_INTERVAL_SECONDS}s",flush=True)
+        print(f"Dispatching {len(pending)} tasks with max_workers={MAX_WORKERS}; resumed_force={resume_force}; deferred_failures={unresolved_skipped}",flush=True)
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
             futures=[pool.submit(execute,t) for t in pending]
             for future in as_completed(futures):
@@ -370,12 +373,13 @@ def run():
                 completed_count=counts["success"]+counts["partial"]+counts["empty"]+counts["failed"]
                 print(f"Progress: {completed_count}/{len(pending)} newly completed in this run; counts={counts}",flush=True)
         report["task_counts"]=counts
-        report["overall_status"]="passed" if counts["failed"]==0 and counts["partial"]==0 else "partial"
+        report["unresolved_deferred_failures"]=unresolved_skipped
+        report["overall_status"]="passed" if counts["failed"]==0 and counts["partial"]==0 and unresolved_skipped==0 else "partial"
         status["active_run"]["completed"]=True
         status["active_run"]["finished_at"]=now_iso()
         write_status(status)
         print(f"Collection complete: {counts}",flush=True)
-        return 1 if counts["failed"]>0 or counts["partial"]>0 else 0
+        return 1 if counts["failed"]>0 or counts["partial"]>0 or unresolved_skipped>0 else 0
     except Exception as exc:
         report["error"]=str(exc)
         print(f"FATAL collection: {exc}",file=sys.stderr,flush=True)
