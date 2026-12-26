@@ -51,6 +51,8 @@ jobs:
         run: python scripts/run_backtest.py
       - name: Validate backtest outputs
         run: python scripts/validate_backtest.py
+      - name: Record reproducibility metadata
+        run: python scripts/write_provenance.py --stage backtest --output data/provenance/backtest.json --config config/backtest.json --input data/etf/list.json --input data/features/etf --input data/klines --artifact data/backtests/momentum_top10_monthly_v1
       - name: Commit backtest results
         run: |
           git config user.name "github-actions[bot]"
