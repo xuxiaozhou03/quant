@@ -1,0 +1,33 @@
+name: Audit ETF cross-sectional ranks
+
+on:
+  push:
+    paths:
+      - "scripts/audit_ranks.py"
+      - ".github/workflows/audit-ranks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit all historical daily ranks
+        run: python scripts/audit_ranks.py
+      - name: Upload rank audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rank-audit-report
+          path: output/rank-audit-report.json
+          if-no-files-found: ignore
+          retention-days: 30
