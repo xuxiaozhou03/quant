@@ -6,15 +6,8 @@ on:
     paths:
       - "scripts/run_portfolio_scenarios.py"
       - "scripts/validate_portfolio.py"
-      - "scripts/run_backtest.py"
-      - "scripts/validate_backtest.py"
       - "tests/test_portfolio.py"
-      - "tests/test_backtest.py"
       - "config/portfolio.json"
-      - "config/backtest.json"
-      - "data/backtests/momentum_top10_monthly_v1/**"
-      - "data/features/etf/**"
-      - "data/klines/**"
       - ".github/workflows/build-portfolio.yml"
   workflow_run:
     workflows: ["Build backtest"]
