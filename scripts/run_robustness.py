@@ -69,7 +69,7 @@ def run_scenarios() -> dict[str, Any]:
     base_run = json.loads((DATA / "backtests" / robustness["baseline_run_id"] / "daily.json").read_text(encoding="utf-8"))
     common_start_date = base_run["data"][0][base_run["fields"].index("date")]
     scenario_fields = [
-        "scenario_id", "holdings_count", "cost_profile", "commission_rate_per_side",
+        "scenario_id", "holdings_count", "cost_profile", "minimum_history_observations", "commission_rate_per_side",
         "slippage_rate_per_side", "start_date", "end_date", "trading_days", "total_return", "annualized_return",
         "annualized_volatility", "sharpe", "max_drawdown", "benchmark_total_return",
         "excess_total_return", "total_turnover", "total_trades", "total_cost",
@@ -87,12 +87,32 @@ def run_scenarios() -> dict[str, Any]:
             result = run_backtest(config_override=config, write_detail=False, start_signal_date_override=common_start_date)
             scenario_rows.append([
                 scenario_id, holdings, profile,
-                cost_values["commission_rate_per_side"], cost_values["slippage_rate_per_side"],
+                0, cost_values["commission_rate_per_side"], cost_values["slippage_rate_per_side"],
                 result["start_date"], result["end_date"], result["trading_days"], result["total_return"], result["annualized_return"],
                 result["annualized_volatility"], result["sharpe"], result["max_drawdown"],
                 result["benchmark_total_return"], result["excess_total_return"],
                 result["total_turnover"], result["total_trades"], result["total_cost"],
             ])
+
+    # Sample-set sensitivity: require a minimum ETF history before it can enter the signal cross-section.
+    for minimum_history in robustness["parameter_scenarios"]["minimum_history_observations"]:
+        if int(minimum_history) == 0:
+            continue
+        config = copy.deepcopy(base_config)
+        scenario_id = f"momentum_top10_monthly_base_minage_{int(minimum_history)}"
+        config["strategy"]["id"] = scenario_id
+        config["strategy"]["name"] = f"20日收益排名月度Top10等权（历史观察数至少{int(minimum_history)}）"
+        config["strategy"]["holdings_count"] = 10
+        config["universe"]["minimum_history_observations"] = int(minimum_history)
+        result = run_backtest(config_override=config, write_detail=False, start_signal_date_override=common_start_date)
+        scenario_rows.append([
+            scenario_id, 10, "base", int(minimum_history),
+            base_config["costs"]["commission_rate_per_side"], base_config["costs"]["slippage_rate_per_side"],
+            result["start_date"], result["end_date"], result["trading_days"], result["total_return"],
+            result["annualized_return"], result["annualized_volatility"], result["sharpe"],
+            result["max_drawdown"], result["benchmark_total_return"], result["excess_total_return"],
+            result["total_turnover"], result["total_trades"], result["total_cost"],
+        ])
 
     daily_fields = base_run["fields"]
     daily_rows = [dict(zip(daily_fields, values)) for values in base_run["data"]]
@@ -148,6 +168,30 @@ def run_scenarios() -> dict[str, Any]:
         year_rows.append([year, result["valid_days"], result["total_return"], result["annualized_volatility"],
                           result["sharpe"], result["max_drawdown"], result["benchmark_total_return"], result["excess_total_return"]])
 
+    rolling_fields = [
+        "start_date", "end_date", "window_observations", "valid_days", "total_return",
+        "annualized_return", "annualized_volatility", "sharpe", "max_drawdown",
+        "benchmark_total_return", "excess_total_return",
+    ]
+    rolling_rows = []
+    window_size = int(robustness["rolling_window_days"])
+    step_size = int(robustness["rolling_step_days"])
+    for start in range(0, max(0, len(daily_rows) - window_size + 1), step_size):
+        window = daily_rows[start:start + window_size]
+        if len(window) != window_size:
+            continue
+        result = metrics(
+            [float(row["daily_return"]) for row in window[1:]],
+            [float(row["benchmark_daily_return"]) for row in window[1:]],
+            annualization_days,
+        )
+        rolling_rows.append([
+            window[0]["date"], window[-1]["date"], window_size,
+            result["valid_days"], result["total_return"], result["annualized_return"],
+            result["annualized_volatility"], result["sharpe"], result["max_drawdown"],
+            result["benchmark_total_return"], result["excess_total_return"],
+        ])
+
     OUTPUT.mkdir(parents=True, exist_ok=True)
     compact(OUTPUT / "scenarios.json", "robustness_scenarios", scenario_fields, scenario_rows)
     compact(OUTPUT / "periods.json", "robustness_periods",
@@ -158,6 +202,7 @@ def run_scenarios() -> dict[str, Any]:
                                            "excess_total_return"]] for row in periods])
     compact(OUTPUT / "market_states.json", "robustness_market_states", state_fields, state_rows)
     compact(OUTPUT / "calendar_years.json", "robustness_calendar_years", year_fields, year_rows)
+    compact(OUTPUT / "rolling_windows.json", "robustness_rolling_windows", rolling_fields, rolling_rows)
     definitions = {
         "version": 1,
         "status": "robustness_diagnostic_not_strategy_validation",
@@ -166,6 +211,9 @@ def run_scenarios() -> dict[str, Any]:
         "period_count": len(periods),
         "market_state_count": len(state_rows),
         "calendar_year_count": len(year_rows),
+        "rolling_window_count": len(rolling_rows),
+        "rolling_window_days": window_size,
+        "rolling_step_days": step_size,
         "out_of_sample_interpretation": robustness["out_of_sample_interpretation"],
         "limitations": [
             "The final temporal holdout is not pristine because stage-4 exploratory research examined the full historical period.",
@@ -181,6 +229,7 @@ def run_scenarios() -> dict[str, Any]:
         "periods": len(periods),
         "market_states": len(state_rows),
         "calendar_years": len(year_rows),
+        "rolling_windows": len(rolling_rows),
     }
 
 
