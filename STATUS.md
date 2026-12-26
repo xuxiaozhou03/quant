@@ -22,10 +22,10 @@
 **阶段 8：Web 展示与 GitHub Pages**
 
 - 阶段状态：进行中
-- 当前执行任务：完成 Pages 首次启用、线上部署和页面/资源 smoke test
+- 当前执行任务：完成线上 URL、资源路径、数据请求和主要交互的最终 smoke test；随后关闭阶段 8
 - 前置阶段：阶段 1–7 已完成
-- 当前进展：8.1–8.7 的前端页面和静态数据发布已实现；市场、ETF 列表/详情、估值、日期筛选、回测年度表现和多实验对比已接入；数据 manifest 校验与 `node --check web/app.js` 均通过
-- 当前阻塞：GitHub Pages 尚未启用；`configure-pages` 返回 `Resource not accessible by integration`。需要仓库管理员在 Settings → Pages 将 Source 设为 GitHub Actions，之后手动运行 `Deploy GitHub Pages` 并完成线上验证。
+- 当前进展：Pages 已成功部署，地址 https://xuxiaozhou03.github.io/quant/；部署运行 `51901835130` 成功，构建、静态数据生成、manifest 引用校验、前端语法检查、Pages 配置和 artifact 上传均通过。部署日志确认 Pages 状态 `Reported success!`。
+- 当前限制：当前执行环境无法直接访问 `github.io` 站点（网页读取工具返回不可访问，运行容器 DNS 无法解析外网），因此尚不能独立完成真实浏览器中的页面渲染、资源请求、移动端和交互 smoke test。部署本身已成功，不再存在 Pages 权限阻塞。
 
 ## 已完成阶段记录
 
