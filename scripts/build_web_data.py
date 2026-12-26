@@ -45,14 +45,14 @@ CATEGORY_GROUPS = [
     {"id":"healthcare","name":"医药医疗","children":["创新药","中药","医疗器械","医疗服务","医疗","生物医药","生物科技","医药"]},
     {"id":"consumer","name":"消费","children":["白酒","食品饮料","食品","家电","汽车","消费","旅游","酒店","农业","养殖","畜牧","商贸零售"]},
     {"id":"finance","name":"金融","children":["证券","银行","保险","金融科技","非银","金融"]},
-    {"id":"industry","name":"高端制造","children":["军工","航空航天","航天","电力设备","电网","光伏","风电","储能","电池","新能源","工业母机","智能制造"]},
+    {"id":"industry","name":"高端制造","children":["军工","航空航天","航天","电力设备","电网设备","电网","光伏","风电","储能","电池","新能源","专精特新","工业母机","智能制造"]},
     {"id":"resources","name":"周期资源","children":["有色金属","稀土","稀有金属","煤炭","钢铁","石油","化工","能源","建材","黄金股"]},
     {"id":"utilities","name":"公用事业","children":["公用事业","电力","环保","水务","基础设施"]},
     {"id":"realestate","name":"房地产建筑","children":["房地产","建筑装饰","建筑材料"]},
     {"id":"media","name":"传媒文化","children":["游戏","影视","传媒","出版","动漫","文化"]},
     {"id":"transport","name":"交通运输","children":["航空","机场","航运","港口","物流","交通运输"]},
     {"id":"strategy","name":"红利与策略","children":["红利低波","红利","低波","自由现金流","现金流","价值","成长","质量","动量","央企","国企"]},
-    {"id":"crossborder","name":"跨境市场","children":["恒生科技","恒生医疗","港股通互联网","港股通创新药","港股通科技","港股红利","港股宽基","港股","纳斯达克","纳指","标普","道琼斯","日经","日本","美国","欧洲","亚太","全球","中韩"]},
+    {"id":"crossborder","name":"跨境市场","children":["恒生科技","恒生互联网","恒生医疗","恒生消费","恒生央企","港股通互联网","港股通创新药","港股通科技","港股通红利","港股通央企红利","港股科技","港股红利","港股宽基","港股","纳斯达克","纳指","标普","道琼斯","日经","日本","美国","欧洲","亚太","全球","中韩"]},
     {"id":"commodity","name":"商品","children":["黄金","白银","豆粕","商品","有色商品","能源化工","原油","农产品"]},
     {"id":"bond","name":"债券","children":["短融","国债","地方债","政金债","信用债","可转债","利率债","债券"]},
     {"id":"currency","name":"货币","children":["货币"]},
@@ -69,14 +69,28 @@ def classify_etf(etf: dict[str, Any]) -> tuple[str, str]:
         return "bond", next((c for c in CATEGORY_GROUPS[14]["children"] if c in text), "其他债券")
     if "货币" in text:
         return "currency", "货币"
+    # A-share thematic/factor ETFs should not be pulled into cross-border
+    # merely because an index provider name contains "S&P" or "Hang Seng".
+    if "a股" in text and not any(k in text for k in ("港股", "纳斯达克", "纳指", "道琼斯", "日经", "日本", "美国", "欧洲", "亚太", "全球", "中韩")):
+        if any(k in text for k in ("电网设备", "专精特新", "新能源")):
+            hit = next((c for c in CATEGORY_GROUPS[5]["children"] if c.lower() in text), None)
+            if hit:
+                return "industry", hit
+        if any(k in text for k in ("红利", "低波", "自由现金流", "现金流", "价值", "成长", "质量", "动量", "央企", "国企")):
+            hit = next((c for c in CATEGORY_GROUPS[11]["children"] if c.lower() in text), None)
+            if hit:
+                return "strategy", hit
+    # Cross-border exposure takes precedence over sector/style keywords for
+    # overseas or Hong Kong listings (e.g. Hong Kong dividend ETFs).
     if any(k in text for k in ("恒生", "港股", "纳斯达克", "纳指", "标普", "道琼斯", "日经", "日本", "美国", "欧洲", "亚太", "全球", "中韩")):
         return "crossborder", next((c for c in CATEGORY_GROUPS[12]["children"] if c in text), "其他跨境")
-    if any(k in text for k in ("沪深300", "中证500", "中证1000", "中证2000", "上证50", "上证180", "中证800", "中证a500", "中证a50", "创业板", "科创创业", "科创50", "科创100", "北证50", "深证100", "上证指数")):
-        return "broad", next((c for c in CATEGORY_GROUPS[0]["children"] if c.lower() in text), "其他宽基")
-    for group in CATEGORY_GROUPS[1:12]:
+    # Thematic and factor categories take precedence over broad index names.
+    for group in (CATEGORY_GROUPS[5], CATEGORY_GROUPS[1], CATEGORY_GROUPS[2], CATEGORY_GROUPS[3], CATEGORY_GROUPS[4], CATEGORY_GROUPS[6], CATEGORY_GROUPS[7], CATEGORY_GROUPS[8], CATEGORY_GROUPS[9], CATEGORY_GROUPS[10], CATEGORY_GROUPS[11]):
         hit = next((c for c in group["children"] if c.lower() in text), None)
         if hit:
             return group["id"], hit
+    if any(k in text for k in ("沪深300", "中证500", "中证1000", "中证2000", "上证50", "上证180", "中证800", "中证a500", "中证a50", "创业板", "科创创业", "科创50", "科创100", "北证50", "深证100", "上证指数")):
+        return "broad", next((c for c in CATEGORY_GROUPS[0]["children"] if c.lower() in text), "其他宽基")
     return "other", "其他"
 
 def build_market_leaders() -> dict[str, Any]:
