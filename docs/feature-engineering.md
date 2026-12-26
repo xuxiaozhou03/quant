@@ -90,7 +90,7 @@ From existing PE/PB/PS series, store the index's daily valuation value, source h
 
 ## 7. Incremental and force execution
 
-- Normal run recalculates affected histories safely, including enough lookback for rolling windows and any expanding valuation statistics. The initial implementation may rebuild all features if incremental correctness cannot be guaranteed.
-- Force run rebuilds all ETF/index feature files and all historical cross-sectional ranks from source data.
+- V1 performs a full deterministic rebuild on every run. This avoids stale historical ranks when the tracked ETF universe or historical source data changes.
+- Manual dispatch also performs a full rebuild; a separate force switch is unnecessary until a true incremental path is implemented.
 - Build all outputs in a staging directory before promoting them to `data/features/`; a calculation failure before promotion must leave existing feature files untouched. The CI then validates the promoted output before committing.
 - The feature workflow runs independently after a successful collection workflow, and can also be manually dispatched. It must not start collection itself.
