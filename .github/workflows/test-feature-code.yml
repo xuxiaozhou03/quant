@@ -1,0 +1,30 @@
+name: Test feature engineering
+
+on:
+  push:
+    paths:
+      - "scripts/build_features.py"
+      - "scripts/validate_features.py"
+      - "tests/test_features.py"
+      - ".github/workflows/build-features.yml"
+      - ".github/workflows/test-feature-code.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Python syntax
+        run: python -m py_compile scripts/build_features.py scripts/validate_features.py
+      - name: Run feature unit tests
+        run: python -m unittest discover -s tests -v
