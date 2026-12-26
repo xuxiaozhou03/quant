@@ -85,7 +85,7 @@
     const dateIndex = dates.indexOf(state.marketDate);
     const previous = dates[Math.max(0,dateIndex-1)] || state.marketDate;
     const next = dates[Math.min(dates.length-1,dateIndex+1)] || state.marketDate;
-    app.innerHTML=heading("市场总览","按交易日观察 ETF 全市场行情、强弱分布与细分类表现。","交易日<br><strong>"+date(state.marketDate)+"</strong>")+
+    app.innerHTML=
       '<section class="card section-card market-date-bar"><button class="btn" id="market-prev" '+(dateIndex<=0?"disabled":"")+' aria-label="上一个交易日">‹</button><label>交易日期 <input id="market-date" class="select-input" type="date" min="'+esc(dates[0]||"")+'" max="'+esc(dates[dates.length-1]||"")+'" value="'+esc(state.marketDate)+'"></label><button class="btn" id="market-next" '+(dateIndex>=dates.length-1?"disabled":"")+' aria-label="下一个交易日">›</button><span class="section-note">'+(latest?"最新交易日":"历史快照")+'</span></section>'+
       '<div class="grid kpi-grid">'+
       kpi("上涨 ETF",integer(snap.return_1d_advancers),"有效样本 "+integer(snap.return_1d_count), "positive")+
