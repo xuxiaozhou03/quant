@@ -19,6 +19,7 @@
 - [当前执行状态](STATUS.md)
 - [Agent 执行规则](AGENTS.md)
 - [端到端工作流与复现指南](docs/research-workflow.md)
+- [数据字典与目录说明](docs/data-dictionary.md)
 - [静态 Web 面板说明](docs/web-dashboard.md)
 
 ## 本地执行
