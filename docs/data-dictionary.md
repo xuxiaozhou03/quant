@@ -63,10 +63,10 @@
 | 路径 | 内容 |
 |---|---|
 | data/provenance/{STAGE}.json | 阶段源 commit、data_version、配置 SHA-256、输入/输出路径指纹和 workflow run |
-| data/provenance/index.json | Pages 构建时生成的阶段 provenance 索引 |
+| web/data/provenance/index.json | Pages 构建时生成的阶段 provenance 索引 |
 | web/data/manifest.json | Pages 静态数据清单、数据版本、生成时间、ETF universe、回测索引和静态资源路径 |
 
-data/provenance/index.json 和 web/data/ 由构建脚本生成，不作为原始采集输入。在线面板通过 manifest 中的 provenance_index 提供“版本追溯”入口。
+web/data/provenance/index.json 和 web/data/ 由构建脚本生成，不作为原始采集输入。在线面板通过 manifest 中的 provenance_index 提供“版本追溯”入口。
 
 ## 6. 通用格式约定
 
