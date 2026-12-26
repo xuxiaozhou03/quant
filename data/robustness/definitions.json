@@ -42,16 +42,26 @@
           "commission_rate_per_side": 0.0005,
           "slippage_rate_per_side": 0.001
         }
-      }
+      },
+      "minimum_history_observations": [
+        0,
+        252,
+        756
+      ]
     },
     "annualization_days": 252,
     "minimum_valid_daily_observations": 60,
-    "market_state_grouping": "date_level_market_state_from_data_analysis_market_daily"
+    "market_state_grouping": "date_level_market_state_from_data_analysis_market_daily",
+    "rolling_window_days": 756,
+    "rolling_step_days": 63
   },
-  "scenario_count": 9,
+  "scenario_count": 11,
   "period_count": 3,
   "market_state_count": 9,
   "calendar_year_count": 17,
+  "rolling_window_count": 52,
+  "rolling_window_days": 756,
+  "rolling_step_days": 63,
   "out_of_sample_interpretation": "temporal_holdout_diagnostic_not_pristine_due_to_prior_full_history_exploration",
   "limitations": [
     "The final temporal holdout is not pristine because stage-4 exploratory research examined the full historical period.",
