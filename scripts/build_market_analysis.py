@@ -153,7 +153,7 @@ def market_daily_rows(
     fields.extend([
         "amount_ma_20d_total", "return_20d_volatility_20d_pair_count",
         "return_20d_volatility_20d_correlation", "trend_state", "risk_state", "market_state",
-        "trend_sample_count", "risk_sample_count", "volatility_20d_median_percentile",
+        "trend_sample_count", "risk_sample_count", "risk_history_valid_count", "volatility_20d_median_percentile",
         "trend_reason", "risk_reason",
     ])
 
@@ -227,6 +227,7 @@ def market_daily_rows(
         current = finite(row.get("volatility_20d_median"))
         window = (history_values + [current])[-RISK_LOOKBACK:]
         valid_window = [value for value in window if value is not None]
+        row["risk_history_valid_count"] = len(valid_window)
         if current is None:
             row["risk_state"] = "insufficient"
             row["risk_reason"] = "当日横截面20日波动率中位数缺失"
