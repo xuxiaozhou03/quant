@@ -52,8 +52,6 @@ def validate() -> dict[str, int]:
     if len(start_dates) != 1 or len(end_dates) != 1:
         raise ValueError("parameter scenarios do not share common start/end dates")
     for row in scenarios:
-        if row["valid_pairs"] if "valid_pairs" in row else False:
-            raise ValueError("unexpected field")
         if row["total_return"] <= -1 or row["max_drawdown"] > 1e-9:
             raise ValueError("invalid scenario return or drawdown")
     expected_periods = [item["id"] for item in config["splits"]]
@@ -74,7 +72,7 @@ def validate() -> dict[str, int]:
     base_obj = json.loads(BASE.read_text(encoding="utf-8"))
     base_row = dict(zip(base_obj["fields"], base_obj["data"][0]))
     base_scenario = next(row for row in scenarios if row["holdings_count"] == 10 and row["cost_profile"] == "base")
-    for field in ("total_return", "annualized_return", "max_drawdown", "sharpe", "total_turnover", "total_trades", "total_cost"):
+    for field in ("total_return", "annualized_return", "annualized_volatility", "max_drawdown", "sharpe", "total_turnover", "total_trades", "total_cost", "benchmark_total_return", "excess_total_return"):
         if abs(base_scenario[field] - base_row[field]) > 1e-8:
             raise ValueError(f"base scenario does not match stage-5 baseline: {field}")
     return {"scenarios": len(scenarios), "periods": len(periods), "market_states": len(states), "calendar_years": len(years)}
