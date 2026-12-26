@@ -29,7 +29,8 @@
     "mark_missing_close_at_last_available_close": true,
     "use_same_day_volume_for_open_fill_decision": false,
     "model_limit_up_down": false,
-    "model_market_impact": false
+    "model_market_impact": false,
+    "lot_size": 100
   },
   "benchmark": {
     "id": "tracked_universe_equal_weight",
