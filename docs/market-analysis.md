@@ -77,7 +77,7 @@ The latest panel contains one row per tracked ETF with a valid latest feature ro
 - identity: code, name, index_name, index_code, current scale snapshot;
 - feature_date;
 - returns and full-universe ranks for 1/5/20/60/120/250 trading days;\n- 5-observation change in 20-day return rank (previous rank minus current rank; positive means improving), 5-observation change in 20-day return, and count of top-quintile 20-day-rank observations among the latest 20 market dates;
-- 20/60/250-day volatility, maximum drawdown and ranks;
+- 20/60/250-day volatility, maximum drawdown and ranks;\n- 20/60-day downside volatility;
 - 20-day average amount and rank;
 - PE/PB/PS historical percentile and their ranks, where available.
 
