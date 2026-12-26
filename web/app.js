@@ -68,9 +68,9 @@
     const leaders = detail && detail.top ? detail.top : [];
     const losers = detail && detail.bottom ? detail.bottom : [];
     const dailyItems = latestEtfs.slice().sort((a,b)=>(number(b.return_1d)||-Infinity)-(number(a.return_1d)||-Infinity));
-    const topBody = leaders.slice(0,8).map(x=>'<tr><td><a class="code-link" href="#/etfs/'+encodeURIComponent(x.code)+'">'+esc(x.name)+'</a><div class="subtext">'+esc(x.code)+'</div></td><td>'+esc(x.category_name||"其他")+'</td><td>'+p(x.return_1d)+'</td><td>'+p(x.return_20d)+'</td></tr>').join("");
+    const topBody = leaders.slice(0,8).map(x=>'<tr><td><a class="code-link" href="#/etfs/'+encodeURIComponent(x.code)+'">'+esc(x.name)+'</a><div class="subtext">'+esc(x.code)+'</div></td><td>'+esc(x.category_parent_name||"")+' · '+esc(x.category_name||"其他")+'</td><td>'+p(x.return_1d)+'</td><td>'+p(x.return_20d)+'</td></tr>').join("");
     const bottomBody = losers.slice().reverse().slice(0,8).map(x=>'<tr><td><a class="code-link" href="#/etfs/'+encodeURIComponent(x.code)+'">'+esc(x.name)+'</a><div class="subtext">'+esc(x.code)+'</div></td><td>'+esc(x.category_name||"其他")+'</td><td>'+p(x.return_1d)+'</td><td>'+p(x.return_20d)+'</td></tr>').join("");
-    const categoryBody = categoryRows.map(x=>'<tr><td>'+esc(x.category_name)+'</td><td>'+integer(x.count)+'</td><td>'+integer(x.advancers)+' / '+integer(x.decliners)+'</td><td>'+p(x.mean_return_1d)+'</td><td>'+p(x.median_return_1d)+'</td></tr>').join("");
+    const categoryBody = categoryRows.map(x=>'<tr><td>'+esc(x.category_parent_name)+' · '+esc(x.category_name)+'</td><td>'+integer(x.count)+'</td><td>'+integer(x.advancers)+' / '+integer(x.decliners)+'</td><td>'+p(x.mean_return_1d)+'</td><td>'+p(x.median_return_1d)+'</td></tr>').join("");
     const dateIndex = dates.indexOf(state.marketDate);
     const previous = dates[Math.max(0,dateIndex-1)] || state.marketDate;
     const next = dates[Math.min(dates.length-1,dateIndex+1)] || state.marketDate;
