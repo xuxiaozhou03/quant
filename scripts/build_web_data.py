@@ -223,6 +223,7 @@ def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
         },
         "status": status,
         "etfs": etfs,
+        "categories": CATEGORY_GROUPS,
         "backtests": backtests,
         "datasets": {
             "etf_list": "etf/list.json",
