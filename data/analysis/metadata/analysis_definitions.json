@@ -32,7 +32,7 @@
     "interpretation": "descriptive association, not causation or forecast"
   },
   "valuation_return_relationship": {
-    "metric": "tracking-index PE/PB/PS historical percentile versus its representative ETF return_20d",
+    "metric": "tracking-index PE/PB/PS historical percentile and 20-day change versus its representative ETF return_20d",
     "alignment": "exact trading dates only; no forward fill",
     "minimum_pairs": 30,
     "interpretation": "historical correlation is descriptive, not causal or predictive"
