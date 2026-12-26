@@ -80,58 +80,76 @@ def classify_etf(etf: dict[str, Any]) -> tuple[str, str]:
     return "other", "其他"
 
 def build_market_leaders() -> dict[str, Any]:
+    """Build compact date-indexed leaders and subcategory breadth without duplicating full ETF history."""
     etfs = rows_by_fields(read_json(OUTPUT / "etf" / "list.json"))
-    by_date: dict[str, list[dict[str, Any]]] = {}
+    daily: dict[str, dict[str, Any]] = {}
     for etf in etfs:
         code = etf["code"]
         feature_path = OUTPUT / "features" / "etf" / f"{code}.json"
         if not feature_path.is_file():
             continue
-        obj = read_json(feature_path)
         category_id, category_name = classify_etf(etf)
-        for row in rows_by_fields(obj):
+        parent_name = next((g["name"] for g in CATEGORY_GROUPS if g["id"] == category_id), "其他")
+        for row in rows_by_fields(read_json(feature_path)):
             day = row.get("date")
             if not day:
                 continue
-            by_date.setdefault(day, []).append({
-                "code": code, "name": etf.get("name"), "category_id": category_id,
-                "category_name": category_name, "category_parent_name": next((g["name"] for g in CATEGORY_GROUPS if g["id"] == category_id), "其他"), "return_1d": row.get("return_1d"),
-                "return_5d": row.get("return_5d"), "return_20d": row.get("return_20d"),
-                "return_60d": row.get("return_60d"), "return_1d_rank": row.get("return_1d_rank"),
-                "amount_ma_20d": row.get("amount_ma_20d"), "volatility_20d": row.get("volatility_20d"),
+            snapshot = daily.setdefault(day, {"sample_count": 0, "top": [], "bottom": [], "categories": {}})
+            key = category_id + ":" + category_name
+            group = snapshot["categories"].setdefault(key, {
+                "category_id": category_id, "category_parent_name": parent_name,
+                "category_name": category_name, "count": 0, "advancers": 0,
+                "decliners": 0, "returns": [], "amount_ma_20d_total": 0.0, "amount_count": 0
             })
-    snapshots = []
-    for day, items in sorted(by_date.items()):
-        valid = [x for x in items if isinstance(x.get("return_1d"), (int, float))]
-        ordered = sorted(valid, key=lambda x: x["return_1d"])
-        groups = {}
-        for item in items:
-            key = item["category_id"] + ":" + item["category_name"]
-            g = groups.setdefault(key, {"category_id":item["category_id"],"category_parent_name":item["category_parent_name"],"category_name":item["category_name"],"count":0,"advancers":0,"decliners":0,"returns":[],"amount":0.0,"amount_count":0})
-            g["count"] += 1
-            value = item.get("return_1d")
+            group["count"] += 1
+            value = row.get("return_1d")
+            compact = {
+                "code": code, "name": etf.get("name"), "category_id": category_id,
+                "category_name": category_name, "return_1d": value,
+                "return_5d": row.get("return_5d"), "return_20d": row.get("return_20d"),
+                "return_60d": row.get("return_60d")
+            }
             if isinstance(value, (int, float)):
-                g["returns"].append(value)
-                g["advancers"] += value > 0
-                g["decliners"] += value < 0
-            amount = item.get("amount_ma_20d")
+                snapshot["sample_count"] += 1
+                group["returns"].append(value)
+                group["advancers"] += value > 0
+                group["decliners"] += value < 0
+                top = snapshot["top"]
+                bottom = snapshot["bottom"]
+                top.append(compact)
+                top.sort(key=lambda x: x["return_1d"], reverse=True)
+                del top[10:]
+                bottom.append(compact)
+                bottom.sort(key=lambda x: x["return_1d"])
+                del bottom[10:]
+            amount = row.get("amount_ma_20d")
             if isinstance(amount, (int, float)):
-                g["amount"] += amount
-                g["amount_count"] += 1
+                group["amount_ma_20d_total"] += amount
+                group["amount_count"] += 1
+
+    snapshots = []
+    for day, snapshot in sorted(daily.items()):
         category_rows = []
-        for g in groups.values():
-            vals = sorted(g.pop("returns"))
-            g["mean_return_1d"] = sum(vals)/len(vals) if vals else None
-            g["median_return_1d"] = (vals[(len(vals)-1)//2] + vals[len(vals)//2])/2 if vals else None
-            g["amount_ma_20d_total"] = g.pop("amount")
-            g["amount_count"] = g["amount_count"]
-            category_rows.append(g)
+        for group in snapshot["categories"].values():
+            values = sorted(group.pop("returns"))
+            group["mean_return_1d"] = sum(values) / len(values) if values else None
+            group["median_return_1d"] = (
+                (values[(len(values)-1)//2] + values[len(values)//2]) / 2 if values else None
+            )
+            category_rows.append(group)
         category_rows.sort(key=lambda x: (x["mean_return_1d"] is None, -(x["mean_return_1d"] or 0)))
-        snapshots.append({"date":day,"sample_count":len(valid),"top":list(reversed(ordered[-10:])),"bottom":ordered[:10],"categories":category_rows})
+        snapshots.append({
+            "date": day, "sample_count": snapshot["sample_count"],
+            "top": snapshot["top"], "bottom": snapshot["bottom"],
+            "categories": category_rows
+        })
     path = OUTPUT / "market" / "daily_leaders.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"schema_version":1,"dates":snapshots},ensure_ascii=False,separators=(",",":"),allow_nan=False)+"\\n",encoding="utf-8")
-    return {"path":"market/daily_leaders.json","date_count":len(snapshots)}
+    path.write_text(
+        json.dumps({"schema_version": 1, "dates": snapshots}, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n",
+        encoding="utf-8"
+    )
+    return {"path": "market/daily_leaders.json", "date_count": len(snapshots)}
 
 
 def build_manifest(commit_sha: str, base_path: str) -> dict[str, Any]:
