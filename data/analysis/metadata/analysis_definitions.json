@@ -21,6 +21,16 @@
     "weak_median_return_20d_lt": 0,
     "weak_advancing_ratio_lte": 0.45
   },
+  "strength": {
+    "rank_change_5d": "rank 5 ETF trading observations earlier minus current rank; positive means rank improved",
+    "momentum_change_5d": "current return_20d minus return_20d five ETF trading observations earlier",
+    "top_quintile_persistence": "count of the latest 20 market dates where return_20d rank is in the top 20 percent of valid ETFs"
+  },
+  "risk_return_relationship": {
+    "metric": "same-date cross-sectional Pearson correlation between return_20d and volatility_20d",
+    "minimum_pairs": 30,
+    "interpretation": "descriptive association, not causation or forecast"
+  },
   "risk": {
     "metric": "cross-sectional median of annualized volatility_20d",
     "lookback_market_dates": 252,
