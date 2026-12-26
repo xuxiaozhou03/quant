@@ -84,6 +84,7 @@ class MarketAnalysisTests(unittest.TestCase):
         fields, output = market_daily_rows({"A": rows})
         last = dict(zip(fields, output[-1]))
         self.assertEqual(last["risk_sample_count"], 1)
+        self.assertEqual(last["risk_history_valid_count"], 1)
         self.assertEqual(last["risk_state"], "insufficient")
         self.assertIsNone(last["volatility_20d_median_percentile"])
 
