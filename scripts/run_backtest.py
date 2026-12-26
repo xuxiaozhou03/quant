@@ -358,7 +358,7 @@ def run_backtest(
             for code in ranked_candidates:
                 if safe_price(current_rows.get(code), "open") is None:
                     continue
-                if weighting != "equal":
+                if weighting in {"inverse_volatility", "inverse_downside_volatility"}:
                     feature = features_by_code.get(code, {}).get(signal_date)
                     risk_value = finite(feature.get(risk_measure)) if feature and risk_measure else None
                     if risk_value is None or risk_value <= 0:
@@ -389,6 +389,14 @@ def run_backtest(
                 )
                 tradable_targets = [code for code in tradable_targets if code in target_weights]
                 gross_exposure_target = select_gross_exposure(prior_equity, peak_equity, risk_controls)
+                volatility_target = finite(strategy.get("volatility_target_annualized"))
+                if volatility_target is not None:
+                    estimated_volatility = estimate_portfolio_volatility(
+                        tradable_targets, target_weights, returns_by_code, signal_date,
+                        int(strategy.get("risk_lookback_observations", 60)), annualization_days,
+                    )
+                    volatility_exposure = min(1.0, volatility_target / estimated_volatility) if estimated_volatility and estimated_volatility > 0 else 0.0
+                    gross_exposure_target = min(gross_exposure_target, volatility_exposure)
                 target_units: dict[str, float] = {}
                 for code in tradable_targets:
                     open_price = safe_price(current_rows.get(code), "open")
