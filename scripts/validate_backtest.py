@@ -54,6 +54,8 @@ def validate(run_dir: Path) -> dict[str, Any]:
         raise ValueError("summary does not preserve the exact run configuration")
     if summary_obj.get("universe", {}).get("membership_mode") != "current_filtered_universe_not_point_in_time":
         raise ValueError("universe limitation metadata missing")
+    if summary_obj.get("universe", {}).get("minimum_history_observations") != config.get("universe", {}).get("minimum_history_observations", 0):
+        raise ValueError("universe history filter metadata mismatch")
     previous_date = None
     previous_equity = None
     previous_benchmark_nav = None
