@@ -57,6 +57,7 @@ try {
   await page.locator("#etf-sort").selectOption("return_60d");
   await page.locator("#sort-dir").click();
   await page.locator("#etf-category").selectOption("all");
+  await page.locator("#page-size").selectOption("100");
   await page.locator("#next").click();
   assert.match(await page.locator(".pagination").textContent(), /2 \/ /);
 
