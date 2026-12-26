@@ -103,14 +103,15 @@ def validate_index_valuation(path: Path) -> int:
         if row.get("valuation_level") != "tracking_index":
             raise ValueError(f"{path}: valuation level must be tracking_index")
         for kind in ("pe", "pb", "ps"):
-            count = row[f"{kind}_percentile_return_20d_pair_count"]
-            corr = row[f"{kind}_percentile_return_20d_correlation"]
-            if count < 0 or count != int(count):
-                raise ValueError(f"{path}: invalid {kind} pair count")
-            if count < 30 and corr is not None:
-                raise ValueError(f"{path}: {kind} correlation must be null with fewer than 30 pairs")
-            if corr is not None and not -1.0000001 <= corr <= 1.0000001:
-                raise ValueError(f"{path}: {kind} correlation outside [-1, 1]")
+            for metric in ("percentile", "change_20d"):
+                count = row[f"{kind}_{metric}_return_20d_pair_count"]
+                corr = row[f"{kind}_{metric}_return_20d_correlation"]
+                if count < 0 or count != int(count):
+                    raise ValueError(f"{path}: invalid {kind} {metric} pair count")
+                if count < 30 and corr is not None:
+                    raise ValueError(f"{path}: {kind} {metric} correlation must be null with fewer than 30 pairs")
+                if corr is not None and not -1.0000001 <= corr <= 1.0000001:
+                    raise ValueError(f"{path}: {kind} {metric} correlation outside [-1, 1]")
     if obj.get("universe", {}).get("membership_mode") != "current_filtered_universe_not_point_in_time":
         raise ValueError(f"{path}: universe limitation metadata missing")
     return len(rows)
