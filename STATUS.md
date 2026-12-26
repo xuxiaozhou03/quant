@@ -36,7 +36,7 @@
 - 当前执行任务：等待特征构建及剩余研究阶段的 provenance 提交，验收 Pages 实际版本追溯索引；随后编写最终项目报告并完成交付验收。
 - 前置阶段：阶段 1–8 已完成
 - 当前进展：
-  - 已新增 config/pipeline.json 与 scripts/run_pipeline.py；默认只输出计划，显式 --execute 才运行，支持阶段范围、force、依赖输入检查、逐阶段超时和失败即停止；运行日志归档到 output/pipeline-runs/。
+  - 已新增 config/pipeline.json 与 scripts/run_pipeline.py；默认只输出计划，显式 --execute 才运行，支持阶段范围、force、依赖输入检查、按阶段配置的命令超时和失败即停止；运行日志归档到 output/pipeline-runs/。
   - 已新增 scripts/write_provenance.py；各研究工作流在结果提交前记录 source_commit/data_version、配置 SHA-256、输入/输出目录指纹和 GitHub Actions run 信息。当前已生成 market_analysis、backtest、signal_research、robustness、portfolio 五个阶段 provenance；features 正在重跑并提交。
   - 修复采集流程的事务边界：所有数据写入隔离暂存目录；只有整批任务与最终校验通过才整体提升 data/。失败时不提交本轮成功数据，只更新失败状态；force 失败会把暂存成功任务重置为 pending。移除了中途 checkpoint commit，并禁止直接运行非事务 collector。
   - 所有数据构建工作流的 Git push 增加 5 次 rebase/retry，处理并发 main 更新造成的 push race。
