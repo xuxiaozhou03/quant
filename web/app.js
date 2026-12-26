@@ -198,3 +198,102 @@
     $("#page-prev").addEventListener("click", () => { listState.page--; renderEtfList(); });
     $("#page-next").addEventListener("click", () => { listState.page++; renderEtfList(); });
   }
+e) : n(b.latest?.[key]);
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      return (av - bv) * (listState.direction === "asc" ? 1 : -1);
+    });
+    const total = items.length;
+    const pages = Math.max(1, Math.ceil(total / listState.pageSize));
+    listState.page = Math.min(listState.page, pages);
+    const start = (listState.page - 1) * listState.pageSize;
+    const pageItems = items.slice(start, start + listState.pageSize);
+    const body = pageItems.map(item => {
+      const r = item.latest || {};
+      return `<tr>
+        <td><a class="code-link" href="#/etfs/${encodeURIComponent(item.code)}">${esc(item.code)}</a><div class="subtext">${esc(item.name)}</div></td>
+        <td>${esc(item.index_name || "—")}<div class="subtext">${esc(item.index_code || "")}</div></td>
+        <td>${money(item.scale)}</td><td>${signPct(r.return_1d)}</td><td>${signPct(r.return_20d)}</td>
+        <td>${integer(r.return_20d_rank)}</td><td>${pct(r.volatility_20d)}</td><td>${pct(r.max_drawdown_60d)}</td>
+        <td>${money(r.amount_ma_20d)}</td>
+      </tr>`;
+    }).join("");
+    app.innerHTML = `
+      ${heading("ETF 市场", "当前筛选 universe 的横截面数据。支持搜索、排序和分页。", `样本 ${integer(manifest.universe.etf_count)} 只<br>特征日期 ${dateText(manifest.latest_feature_date)}`)}
+      <section class="card section-card">
+        <div class="section-head"><div class="section-title">ETF 列表</div><div class="section-note">缺失值不参与排名</div></div>
+        <div class="toolbar" style="margin-bottom:14px">
+          <input id="etf-search" class="search-input" type="search" placeholder="搜索代码、名称、指数…" value="${esc(listState.query)}">
+          <select id="etf-sort" class="select-input">
+            <option value="return_20d" ${key==="return_20d"?"selected":""}>按 20D 收益</option>
+            <option value="return_60d" ${key==="return_60d"?"selected":""}>按 60D 收益</option>
+            <option value="return_250d" ${key==="return_250d"?"selected":""}>按 250D 收益</option>
+            <option value="volatility_20d" ${key==="volatility_20d"?"selected":""}>按 20D 波动</option>
+            <option value="max_drawdown_60d" ${key==="max_drawdown_60d"?"selected":""}>按 60D 回撤</option>
+            <option value="amount_ma_20d" ${key==="amount_ma_20d"?"selected":""}>按成交额</option>
+            <option value="scale" ${key==="scale"?"selected":""}>按规模</option>
+          </select>
+          <button class="btn" id="sort-direction">${listState.direction==="desc"?"降序 ↓":"升序 ↑"}</button>
+          <select id="page-size" class="select-input"><option value="50">每页 50</option><option value="100" ${listState.pageSize===100?"selected":""}>每页 100</option><option value="200" ${listState.pageSize===200?"selected":""}>每页 200</option></select>
+        </div>
+        ${table(["ETF","跟踪指数","规模","1D 收益","20D 收益","20D 全市场排名","20D 波动","60D 最大回撤","20D 日均成交额"], body, 920)}
+        <div class="pagination"><span>显示 ${total ? start+1 : 0}–${Math.min(start+listState.pageSize,total)} 条，共 ${integer(total)} 条</span><div class="pagination-controls"><button class="btn" id="page-prev" ${listState.page<=1?"disabled":""}>上一页</button><span class="btn">${listState.page} / ${pages}</span><button class="btn" id="page-next" ${listState.page>=pages?"disabled":""}>下一页</button></div></div>
+      </section>
+      <div class="notice">排名按当前筛选 universe 的全市场横截面计算，不是同类排名；当前 ETF 成员集合并非历史 point-in-time 成分。</div>
+    `;
+    $("#etf-search").addEventListener("input", e => { listState.query = e.target.value; listState.page = 1; renderEtfList(); });
+    $("#etf-sort").addEventListener("change", e => { listState.sort = e.target.value; listState.page = 1; renderEtfList(); });
+    $("#sort-direction").addEventListener("click", () => { listState.direction = listState.direction === "desc" ? "asc" : "desc"; renderEtfList(); });
+    $("#page-size").addEventListener("change", e => { listState.pageSize = Number(e.target.value); listState.page = 1; renderEtfList(); });
+    $("#page-prev").addEventListener("click", () => { listState.page--; renderEtfList(); });
+    $("#page-next").addEventListener("click", () => { listState.page++; renderEtfList(); });
+  }
+
+  async function renderEtfDetail(code) {
+    const item = manifest.etfs.find(x => x.code === code);
+    if (!item) { app.innerHTML = `<div class="error-state">找不到 ETF：${esc(code)} <p><a class="back-link" href="#/etfs">返回列表</a></p></div>`; return; }
+    app.innerHTML = `<div class="loading-state"><div class="loader"></div><p>正在载入 ${esc(code)} 的历史数据…</p></div>`;
+    const [klineObj, featureObj, peObj, pbObj, psObj] = await Promise.all([
+      json(item.kline_path), json(item.feature_path),
+      item.valuation_paths.PE ? json(item.valuation_paths.PE) : Promise.resolve(null),
+      item.valuation_paths.PB ? json(item.valuation_paths.PB) : Promise.resolve(null),
+      item.valuation_paths.PS ? json(item.valuation_paths.PS) : Promise.resolve(null)
+    ]);
+    const klines = rows(klineObj), features = rows(featureObj);
+    const latest = item.latest || {};
+    const valuation = { PE: peObj ? rows(peObj) : [], PB: pbObj ? rows(pbObj) : [], PS: psObj ? rows(psObj) : [] };
+    const recent = klines.slice(-250);
+    const featureRecent = features.slice(-250);
+    const priceChart = chartSvg(recent.map(x => x.close), { labels: [recent[0]?.date, recent[recent.length-1]?.date], aria: "ETF 收盘价历史" });
+    const returnChart = chartSvg(featureRecent.map(x => x.return_20d), { labels: [featureRecent[0]?.date, featureRecent[featureRecent.length-1]?.date], format: pct, aria: "20日收益历史" });
+    const valCards = ["PE","PB","PS"].map(kind => {
+      const rowsVal = valuation[kind];
+      const last = rowsVal[rowsVal.length-1];
+      return `<div class="state-item"><span>${kind} 估值</span><strong>${last ? num(last.value, 3) : "—"}</strong><small>历史分位 ${last ? pct(last.historical_percentile) : "—"}</small></div>`;
+    }).join("");
+    const featureFields = [
+      ["1 日收益","return_1d",pct],["5 日收益","return_5d",pct],["20 日收益","return_20d",pct],
+      ["60 日收益","return_60d",pct],["120 日收益","return_120d",pct],["250 日收益","return_250d",pct],
+      ["20 日波动","volatility_20d",pct],["60 日波动","volatility_60d",pct],["250 日波动","volatility_250d",pct],
+      ["20 日最大回撤","max_drawdown_20d",pct],["60 日最大回撤","max_drawdown_60d",pct],["250 日最大回撤","max_drawdown_250d",pct],
+      ["20 日成交额均值","amount_ma_20d",money],["20/60 日成交额比","amount_ratio_20d_60d",num],
+      ["PE 历史分位","pe_percentile",pct],["PB 历史分位","pb_percentile",pct],["PS 历史分位","ps_percentile",pct]
+    ];
+    const featureMetrics = featureFields.map(([label,key,fmt]) => metric(label, fmt(latest[key]), signClass(["return_1d","return_5d","return_20d","return_60d","return_120d","return_250d","max_drawdown_20d","max_drawdown_60d","max_drawdown_250d"].includes(key) ? latest[key] : null))).join("");
+    app.innerHTML = `
+      ${heading(item.name || item.code, `${item.code} · ${item.index_name || "指数未标注"} · ${item.index_code || ""}`, `<a class="back-link" href="#/etfs">← 返回 ETF 列表</a><br>数据日期 ${dateText(latest.feature_date)}`)}
+      <div class="grid kpi-grid">
+        ${kpi("20D 收益", pct(latest.return_20d), `全市场排名 ${integer(latest.return_20d_rank)}`, signClass(latest.return_20d))}
+        ${kpi("60D 收益", pct(latest.return_60d), `全市场排名 ${integer(latest.return_60d_rank)}`, signClass(latest.return_60d))}
+        ${kpi("20D 波动", pct(latest.volatility_20d), `60D 波动 ${pct(latest.volatility_60d)}`)}
+        ${kpi("规模", money(item.scale), `20D 日均成交额 ${money(latest.amount_ma_20d)}`)}
+      </div>
+      <div class="grid two-col">
+        <section class="card section-card"><div class="section-head"><div class="section-title">前复权收盘价</div><span class="section-note">最近 250 个交易日</span></div>${priceChart}</section>
+        <section class="card section-card"><div class="section-head"><div class="section-title">20 日收益率</div><span class="section-note">历史特征序列</span></div>${returnChart}</section>
+      </div>
+      <section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">最新特征快照</div><span class="section-note">日期 ${dateText(latest.feature_date)}</span></div><div class="metric-list">${featureMetrics}</div></section>
+      <section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">跟踪指数估值</div><span class="section-note">${esc(item.index_name || "")} · ${esc(item.index_code || "")}</span></div><div class="state-grid">${valCards}</div><div class="subtext" style="margin-top:12px">估值数据按跟踪指数关联；ETF 自身历史溢价率等无数据项不作推算。</div></section>
+    `;
+  }
