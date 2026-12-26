@@ -74,14 +74,15 @@ try {
   assert.ok(await page.locator("#app svg").count() >= 2, "backtest NAV and drawdown charts should render");
   assert.ok(await page.locator("#app table tbody tr").count() > 0, "backtest detail tables should render");
 
+  await page.route("**/data/manifest.json", route => route.fulfill({
+    json: { ...manifest, datasets: { ...manifest.datasets, provenance_index: "provenance/index.json" } }
+  }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base, { waitUntil: "networkidle" });
   await waitHeading("市场总览");
   assert.ok(await page.locator(".mobile-nav").isVisible(), "mobile navigation should be visible");
   assert.ok(!(await page.locator(".sidebar").isVisible()), "desktop sidebar should be hidden on mobile");
-  if (manifest.datasets.provenance_index) {
-    assert.ok(await page.locator("#provenance-footer-link").isVisible(), "mobile footer should expose provenance link");
-  }
+  assert.ok(await page.locator("#provenance-footer-link").isVisible(), "mobile footer should expose provenance link");
   const dimensions = await page.evaluate(() => ({
     client: document.documentElement.clientWidth,
     scroll: document.documentElement.scrollWidth
