@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "date_dimension": "All feature records are keyed by trading date.",
+  "longitudinal": "Compare one instrument across dates.",
+  "cross_sectional": "Compare ETFs on the same date across the full currently tracked ETF universe.",
+  "ranking": "Competition rank; ties share rank and next rank is skipped; missing values are excluded.",
+  "windows": {
+    "returns": [
+      1,
+      5,
+      20,
+      60,
+      120,
+      250
+    ],
+    "risk": [
+      20,
+      60,
+      250
+    ]
+  },
+  "annualization": "252 trading days",
+  "limitations": [
+    "The ranking universe is the current filtered ETF list (scale > 30m, non-bond index, one largest ETF per index); ranks are not rankings of every listed ETF and are not point-in-time historical universe ranks.",
+    "Historical scale and premium rate are unavailable and are not backfilled.",
+    "Index daily K-lines are not present, so ETF-index excess return, tracking error, correlation and beta are not generated.",
+    "No premium rate or turnover rate is inferred without source data."
+  ],
+  "technical_indicators": "MA/EMA/MACD/RSI/KDJ/Bollinger/ATR and parameterized indicators are calculated on demand, not persisted."
+}
