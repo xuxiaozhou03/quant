@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "scripts/build_signal_research.py"
-      - "scripts/validate_signal_research.py"
+      - "scripts/validate_signal_research.py scripts/write_provenance.py"
       - "scripts/validate_research_hypotheses.py"
       - "research/hypotheses.json"
       - "data/features/**"
@@ -60,7 +60,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/research/signal_study/
+          git add data/research/signal_study/ data/provenance/signal_research.json
           if git diff --cached --quiet; then
             echo "No signal research changes."
           else
