@@ -8,6 +8,9 @@ on:
       - "schemas/research-hypotheses.schema.json"
       - "scripts/validate_research_hypotheses.py"
       - "tests/test_strategy_research.py"
+      - "scripts/build_signal_research.py"
+      - "scripts/validate_signal_research.py"
+      - "tests/test_signal_research.py"
       - ".github/workflows/test-strategy-research.yml"
   workflow_dispatch:
 
@@ -26,7 +29,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validate Python syntax
-        run: python -m py_compile scripts/validate_research_hypotheses.py
+        run: python -m py_compile scripts/validate_research_hypotheses.py scripts/build_signal_research.py scripts/validate_signal_research.py
       - name: Validate hypothesis catalogue
         run: python scripts/validate_research_hypotheses.py
       - name: Run unit tests
