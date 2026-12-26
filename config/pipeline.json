@@ -37,7 +37,8 @@
       "configs": [],
       "commands": [
         ["python", "scripts/build_features.py"],
-        ["python", "scripts/validate_features.py"]
+        ["python", "scripts/validate_features.py"],
+        ["python", "scripts/write_provenance.py", "--stage", "features", "--output", "data/provenance/features.json", "--input", "data/etf/list.json", "--input", "data/klines", "--input", "data/valuation", "--artifact", "data/features/etf", "--artifact", "data/features/index", "--artifact", "data/features/metadata"]
       ],
       "timeout_minutes": 120,
       "network": false
@@ -49,7 +50,8 @@
       "configs": ["config/market_analysis.json"],
       "commands": [
         ["python", "scripts/build_market_analysis.py"],
-        ["python", "scripts/validate_market_analysis.py"]
+        ["python", "scripts/validate_market_analysis.py"],
+        ["python", "scripts/write_provenance.py", "--stage", "market_analysis", "--output", "data/provenance/market_analysis.json", "--config", "config/market_analysis.json", "--input", "data/features", "--input", "data/etf/list.json", "--artifact", "data/analysis"]
       ],
       "timeout_minutes": 45,
       "network": false
@@ -62,7 +64,8 @@
       "commands": [
         ["python", "scripts/validate_research_hypotheses.py"],
         ["python", "scripts/build_signal_research.py"],
-        ["python", "scripts/validate_signal_research.py"]
+        ["python", "scripts/validate_signal_research.py"],
+        ["python", "scripts/write_provenance.py", "--stage", "signal_research", "--output", "data/provenance/signal_research.json", "--config", "research/hypotheses.json", "--input", "data/features", "--input", "data/klines", "--input", "data/analysis/market/daily.json", "--artifact", "data/research/signal_study"]
       ],
       "timeout_minutes": 90,
       "network": false
@@ -74,7 +77,8 @@
       "configs": ["config/backtest.json"],
       "commands": [
         ["python", "scripts/run_backtest.py"],
-        ["python", "scripts/validate_backtest.py"]
+        ["python", "scripts/validate_backtest.py"],
+        ["python", "scripts/write_provenance.py", "--stage", "backtest", "--output", "data/provenance/backtest.json", "--config", "config/backtest.json", "--input", "data/etf/list.json", "--input", "data/features/etf", "--input", "data/klines", "--artifact", "data/backtests/momentum_top10_monthly_v1"]
       ],
       "timeout_minutes": 90,
       "network": false
@@ -86,7 +90,8 @@
       "configs": ["config/robustness.json", "config/backtest.json"],
       "commands": [
         ["python", "scripts/run_robustness.py"],
-        ["python", "scripts/validate_robustness.py"]
+        ["python", "scripts/validate_robustness.py"],
+        ["python", "scripts/write_provenance.py", "--stage", "robustness", "--output", "data/provenance/robustness.json", "--config", "config/robustness.json", "--config", "config/backtest.json", "--input", "data/backtests/momentum_top10_monthly_v1", "--artifact", "data/robustness"]
       ],
       "timeout_minutes": 180,
       "network": false
@@ -98,7 +103,8 @@
       "configs": ["config/portfolio.json", "config/backtest.json"],
       "commands": [
         ["python", "scripts/run_portfolio_scenarios.py"],
-        ["python", "scripts/validate_portfolio.py"]
+        ["python", "scripts/validate_portfolio.py"],
+        ["python", "scripts/write_provenance.py", "--stage", "portfolio", "--output", "data/provenance/portfolio.json", "--config", "config/portfolio.json", "--config", "config/backtest.json", "--input", "data/backtests/momentum_top10_monthly_v1", "--artifact", "data/portfolio", "--artifact", "data/backtests"]
       ],
       "timeout_minutes": 180,
       "network": false
