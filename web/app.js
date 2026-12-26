@@ -162,7 +162,7 @@
       '<div class="notice">该回测使用当前筛选 ETF universe，不是历史 point-in-time 成分；基准为描述性等权组合，未计入基准交易成本。回测结果不代表未来表现。</div>';
   }
   async function render() {
-    const parts=decodeURIComponent(location.hash||"#/").replace(/^#\\/?/,"").split("/").filter(Boolean);
+    const parts=decodeURIComponent(location.hash||"#/").replace(/^#\/?/,"").split("/").filter(Boolean);
     try {
       if(!manifest){
         app.innerHTML='<div class="loading-state"><div class="loader"></div><p>正在载入数据清单…</p></div>';
