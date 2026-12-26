@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_backtest import build_signal_schedule, compute_target_weights, month_end_dates, safe_price, select_gross_exposure
+from run_backtest import build_signal_schedule, compute_target_weights, covariance_matrix, estimate_portfolio_volatility, month_end_dates, risk_parity_weights, safe_price, select_gross_exposure
 
 
 class BacktestTests(unittest.TestCase):
@@ -102,6 +102,30 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(select_gross_exposure(0.75, 1.0, controls), 0.5)
         self.assertEqual(select_gross_exposure(0.65, 1.0, controls), 0.25)
         self.assertEqual(select_gross_exposure(0.95, 1.0, controls), 1.0)
+
+    def test_risk_parity_equalizes_risk_for_diagonal_covariance(self):
+        covariance = [
+            [0.01, 0.0, 0.0],
+            [0.0, 0.04, 0.0],
+            [0.0, 0.0, 0.16],
+        ]
+        weights = risk_parity_weights(covariance)
+        expected = [4 / 7, 2 / 7, 1 / 7]
+        for actual, target in zip(weights, expected):
+            self.assertAlmostEqual(actual, target, places=5)
+
+    def test_volatility_estimator_uses_common_observations_up_to_signal_date(self):
+        dates = [f"2026-01-{i:02d}" for i in range(1, 41)]
+        returns = {
+            "A": {day: (i - 20) / 1000 for i, day in enumerate(dates)},
+            "B": {day: (20 - i) / 1500 for i, day in enumerate(dates)},
+        }
+        weights = {"A": 0.5, "B": 0.5}
+        estimated = estimate_portfolio_volatility(
+            ["A", "B"], weights, returns, "2026-02-09", 60, 252,
+        )
+        self.assertIsNotNone(estimated)
+        self.assertGreater(estimated, 0)
 
     def test_invalid_or_non_positive_execution_price_is_not_tradable(self):
         self.assertIsNone(safe_price(None, "open"))
