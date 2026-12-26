@@ -7,6 +7,7 @@ on:
       - "web/**"
       - "scripts/build_web_data.py"
       - "scripts/validate_web_data.py"
+      - "scripts/test_web_smoke.mjs"
       - "data/etf/**"
       - "data/status.json"
       - "data/analysis/**"
