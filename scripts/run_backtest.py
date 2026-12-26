@@ -154,6 +154,7 @@ def run_backtest() -> dict[str, Any]:
     stale_valuation_days = 0
 
     for date_index, day in enumerate(dates):
+        prior_equity = previous_equity
         daily_reference_notional = 0.0
         daily_commission = 0.0
         daily_slippage = 0.0
@@ -268,7 +269,7 @@ def run_backtest() -> dict[str, Any]:
         equity = cash + sum(units * last_close.get(code, 0.0) for code, units in positions.items())
         if equity <= 0 or not math.isfinite(equity):
             raise ValueError(f"portfolio equity invalid on {day}: {equity}")
-        daily_return = equity / previous_equity - 1 if previous_equity > 0 else 0.0
+        daily_return = equity / prior_equity - 1 if prior_equity > 0 else 0.0
         nav = equity / initial_capital
         previous_equity = equity
         stale_valuation_days += stale_count
@@ -288,11 +289,7 @@ def run_backtest() -> dict[str, Any]:
         if date_index > 0:
             benchmark_nav *= 1 + benchmark_daily_return
 
-        turnover = daily_reference_notional / previous_equity if previous_equity > 0 else 0.0
-        # Use pre-close equity for daily turnover denominator; adjust for the current close below.
-        if date_index > 0 and daily_reference_notional:
-            prior_equity = equity / (1 + daily_return) if (1 + daily_return) != 0 else equity
-            turnover = daily_reference_notional / prior_equity if prior_equity > 0 else 0.0
+        turnover = daily_reference_notional / prior_equity if prior_equity > 0 else 0.0
         total_turnover += turnover
         total_commission += daily_commission
         total_slippage_cost += daily_slippage
