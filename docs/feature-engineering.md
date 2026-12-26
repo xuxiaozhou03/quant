@@ -70,7 +70,7 @@ Ranking rules:
 - Rank independently for each date and each metric.
 - Competition ranking: ties share a rank and the next rank is skipped (1, 2, 2, 4).
 - Missing values do not participate and receive null rank.
-- The ranking universe is the set of ETFs in the current tracked list that have a valid value on that date. Because historical ETF membership snapshots are not currently stored, historical rankings represent the current tracked universe, not a guaranteed point-in-time full market universe.
+- The ranking universe is the set of ETFs in the current tracked list that have a valid value on that date. The current list is filtered to scale > 30 million, excludes bond indexes, and keeps only the largest ETF per index. Rankings therefore cover this tracked representative universe, not every listed ETF. Historical ETF membership snapshots are not stored, so historical rankings are not point-in-time universe rankings.
 - Current `scale` and `premium_rate_pct` are snapshots only; do not backfill them or rank them historically.
 
 ## 5. Index longitudinal features
@@ -88,7 +88,7 @@ From existing PE/PB/PS series, store the index's daily valuation value, source h
 - Use full precision in calculations; round only when serializing for readability, consistently.
 - Preserve raw source files unchanged.
 
-## 7. Incremental and force execution
+## 7. Rebuild and promotion
 
 - V1 performs a full deterministic rebuild on every run. This avoids stale historical ranks when the tracked ETF universe or historical source data changes.
 - Manual dispatch also performs a full rebuild; a separate force switch is unnecessary until a true incremental path is implemented.
