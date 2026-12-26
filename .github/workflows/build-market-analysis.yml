@@ -60,7 +60,18 @@ jobs:
             echo "No market analysis changes."
           else
             git commit -m "data: update market analysis"
+          for attempt in 1 2 3 4 5; do
             git fetch origin main
             git rebase origin/main
-            git push
+            if git push; then
+              echo "Push succeeded on attempt $attempt."
+              exit 0
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Push failed after 5 attempts."
+              exit 1
+            fi
+            echo "Concurrent commit detected; rebasing and retrying."
+            sleep 2
+          done
           fi
