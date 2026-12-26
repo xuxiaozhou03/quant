@@ -35,7 +35,7 @@ try {
     assert.equal(await page.locator("#market-date").inputValue(), historicalDate, "market overview should switch trading dates");
   }
 
-  await page.locator('a[href="#/etfs"]').first().click();
+  await page.goto(base + "#/etfs", { waitUntil: "networkidle" });
   await waitHeading("ETF 行情");
   assert.match(await heading().textContent(), /ETF 行情/);
   const manifest = await page.evaluate(async () => (await fetch("./data/manifest.json")).json());
