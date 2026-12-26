@@ -69,7 +69,7 @@ def check_required_outputs(stage_id: str, stage: dict[str, Any]) -> None:
 
 
 def execute(config: dict[str, Any], selected: list[str], *, force: bool = False,
-            skip_tests: bool = False) -> dict[str, Any]:
+            skip_tests: bool = False, config_path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
     started = datetime.now(timezone.utc).isoformat()
     commit = git_commit()
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -78,6 +78,10 @@ def execute(config: dict[str, Any], selected: list[str], *, force: bool = False,
         "run_id": run_id,
         "started_at": started,
         "code_commit": commit,
+        "pipeline_config": {
+            "path": str(config_path.resolve().relative_to(ROOT)),
+            "sha256": sha256_file(config_path),
+        },
         "selected_stages": selected,
         "status": "running",
         "tests": None,
@@ -198,7 +202,7 @@ def main() -> int:
                 for command in stage["commands"]:
                     print("    $ " + " ".join(command))
             return 0
-        record = execute(config, selected, force=args.force, skip_tests=args.skip_tests)
+        record = execute(config, selected, force=args.force, skip_tests=args.skip_tests, config_path=args.config)
         return 0 if record["status"] == "success" else 1
     except Exception as exc:
         print(f"Pipeline configuration error: {exc}", file=sys.stderr)
