@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "status": "robustness_diagnostic_not_strategy_validation",
+  "configuration": {
+    "version": 1,
+    "baseline_run_id": "momentum_top10_monthly_v1",
+    "as_of_date": "2026-12-25",
+    "splits": [
+      {
+        "id": "in_sample",
+        "start": "2010-07-30",
+        "end": "2018-12-31"
+      },
+      {
+        "id": "validation",
+        "start": "2019-01-01",
+        "end": "2022-12-31"
+      },
+      {
+        "id": "out_of_sample",
+        "start": "2023-01-01",
+        "end": "2026-12-25"
+      }
+    ],
+    "out_of_sample_interpretation": "temporal_holdout_diagnostic_not_pristine_due_to_prior_full_history_exploration",
+    "parameter_scenarios": {
+      "holdings_counts": [
+        5,
+        10,
+        20
+      ],
+      "cost_profiles": {
+        "low": {
+          "commission_rate_per_side": 0.0001,
+          "slippage_rate_per_side": 0.00025
+        },
+        "base": {
+          "commission_rate_per_side": 0.0003,
+          "slippage_rate_per_side": 0.0005
+        },
+        "high": {
+          "commission_rate_per_side": 0.0005,
+          "slippage_rate_per_side": 0.001
+        }
+      }
+    },
+    "annualization_days": 252,
+    "minimum_valid_daily_observations": 60,
+    "market_state_grouping": "date_level_market_state_from_data_analysis_market_daily"
+  },
+  "scenario_count": 9,
+  "period_count": 3,
+  "market_state_count": 9,
+  "calendar_year_count": 17,
+  "out_of_sample_interpretation": "temporal_holdout_diagnostic_not_pristine_due_to_prior_full_history_exploration",
+  "limitations": [
+    "The final temporal holdout is not pristine because stage-4 exploratory research examined the full historical period.",
+    "All scenarios retain the current filtered ETF universe and historical membership bias.",
+    "The equal-weight benchmark is descriptive and has no transaction costs.",
+    "No market impact, order-book, limit-up/limit-down or broker-specific fee model is included.",
+    "Calendar-year and market-state groups are descriptive, not a true re-optimized walk-forward process."
+  ]
+}
