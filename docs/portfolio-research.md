@@ -14,7 +14,7 @@ All scenarios use the same signal dates, next-global-trading-date open execution
 4. Covariance-based equal risk contribution (risk parity) using the trailing 60 common ETF return observations; if fewer than 30 common observations exist, the implementation falls back to equal weights.
 5. Equal weight with a 15% annualized portfolio-volatility target. Estimated volatility uses the trailing 60 common return observations; exposure is scaled down to min(100%, target volatility / estimated volatility), with no leverage. If the estimate is unavailable, exposure is held in cash.
 6. Equal weight plus drawdown guard.
-7. Inverse volatility plus drawdown guard.
+7. Inverse volatility plus drawdown guard.\n8. Cost stress (low/base/high) for inverse-volatility and volatility-target overlays.\n9. A 50% of prior equity per-rebalance turnover cap applied to the volatility-target overlay.
 
 Inverse-volatility weighting is a single-asset risk proxy. The separate risk-parity scenario uses a covariance matrix and an iterative equal-risk-contribution solver. The volatility-target scenario scales gross exposure based on the estimated covariance-aware portfolio volatility.
 
@@ -49,7 +49,7 @@ For each scenario, report:
 
 Correlation and concentration are descriptive. Missing price history reduces the valid pair count; no forward filling is used for correlation.
 
-## 6. Acceptance boundary
+## 6. Costs, turnover and time splits\n\nThe low/base/high cost profiles are respectively 0.01%/0.025%, 0.03%/0.05%, and 0.05%/0.10% commission/slippage per side. The turnover-cap experiment limits total reference notional traded at each monthly rebalance to 50% of prior-close equity; sells consume the budget before buys. Each portfolio scenario is also reported over the same in-sample, validation and temporal-holdout diagnostic splits defined in `config/portfolio.json`. The temporal holdout remains contaminated by prior full-history exploration.\n\n## 7. Acceptance boundary
 
 A weighting/risk overlay is not accepted because it improves one full-sample metric. It must show:
 - lower risk without an unreasonable return sacrifice;
