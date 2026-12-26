@@ -32,6 +32,11 @@
     "etf_count": 442,
     "membership_mode": "current_filtered_universe_not_point_in_time"
   },
+  "coverage": {
+    "etf_latest_panel_rows": 442,
+    "index_valuation_rows": 394,
+    "tracked_etfs_without_index_valuation_history": 48
+  },
   "missing_values": "Nulls are excluded from each metric's valid sample denominator.",
   "return_windows": [
     1,
