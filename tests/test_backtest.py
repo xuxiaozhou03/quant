@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_backtest import build_signal_schedule, month_end_dates, safe_price
+from run_backtest import build_signal_schedule, compute_target_weights, month_end_dates, safe_price, select_gross_exposure
 
 
 class BacktestTests(unittest.TestCase):
@@ -59,6 +59,49 @@ class BacktestTests(unittest.TestCase):
         )
         self.assertEqual(start, "2026-01-30")
         self.assertEqual(schedule["2026-02-02"], ("2026-01-30", ["A", "C"]))
+
+    def test_inverse_volatility_weights_are_capped_and_normalized(self):
+        features = {
+            "A": {"2026-01-30": {"volatility_20d": 0.10}},
+            "B": {"2026-01-30": {"volatility_20d": 0.20}},
+            "C": {"2026-01-30": {"volatility_20d": 0.40}},
+            "D": {"2026-01-30": {"volatility_20d": 0.80}},
+            "E": {"2026-01-30": {"volatility_20d": 0.50}},
+        }
+        weights = compute_target_weights(
+            ["A", "B", "C", "D", "E"], features, "2026-01-30",
+            weighting="inverse_volatility", risk_measure="volatility_20d",
+            max_position_weight=0.4,
+        )
+        self.assertAlmostEqual(sum(weights.values()), 1.0)
+        self.assertLessEqual(max(weights.values()), 0.4 + 1e-12)
+        self.assertGreater(weights["A"], weights["B"])
+        self.assertGreater(weights["B"], weights["C"])
+
+    def test_inverse_volatility_skips_missing_risk_features(self):
+        features = {
+            "A": {"2026-01-30": {"volatility_20d": 0.10}},
+            "B": {"2026-01-30": {"volatility_20d": None}},
+        }
+        weights = compute_target_weights(
+            ["A", "B"], features, "2026-01-30",
+            weighting="inverse_volatility", risk_measure="volatility_20d",
+            max_position_weight=0.2,
+        )
+        self.assertEqual(weights, {"A": 0.2})
+
+    def test_drawdown_guard_reduces_gross_exposure(self):
+        controls = {
+            "enabled": True,
+            "max_gross_exposure": 1.0,
+            "drawdown_rules": [
+                {"drawdown_threshold": 0.2, "max_gross_exposure": 0.5},
+                {"drawdown_threshold": 0.3, "max_gross_exposure": 0.25},
+            ],
+        }
+        self.assertEqual(select_gross_exposure(0.85, 1.0, controls), 0.5)
+        self.assertEqual(select_gross_exposure(0.65, 1.0, controls), 0.25)
+        self.assertEqual(select_gross_exposure(0.95, 1.0, controls), 1.0)
 
     def test_invalid_or_non_positive_execution_price_is_not_tradable(self):
         self.assertIsNone(safe_price(None, "open"))
