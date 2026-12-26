@@ -47,7 +47,6 @@ button, input, select { font: inherit; }
 .version-link:hover { text-decoration: underline; }
 #provenance-footer-link { color: var(--accent); text-decoration: none; font-size: 11px; }
 #provenance-footer-link:hover { text-decoration: underline; }
-@media (min-width: 761px) { #provenance-footer-link { display: none !important; } }
 .mobile-brand { display: none; align-items: center; gap: 9px; }
 .mobile-nav { display: none; }
 .mobile-brand .brand-mark { width: 28px; height: 28px; font-size: 16px; }
@@ -164,6 +163,10 @@ pre.data-error { white-space: pre-wrap; color: #b35a56; font-size: 11px; }
 
 /* Mobile-first product shell */
 .app-shell { display:block; min-height:100vh; }
+.topbar { display:none !important; }
+.page-heading { display:none !important; }
+.page-actions { margin:0 0 10px; font-size:12px; }
+.page-actions .back-link { color:var(--teal); }
 .sidebar { display:none !important; }
 .main-column { min-height:100vh; padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
 .topbar { height:54px; padding:0 14px; }
@@ -171,7 +174,7 @@ pre.data-error { white-space: pre-wrap; color: #b35a56; font-size: 11px; }
 .breadcrumb { display:none; }
 .topbar-right { gap:7px; font-size:10px; }
 /* Keep provenance visible on wider screens; the compact mobile header hides it via the mobile rule. */
-.content { width:100%; max-width:760px; padding:18px 12px 28px; }
+.content { width:100%; max-width:760px; padding:12px 12px 28px; }
 .footer { max-width:760px; margin:0 auto; padding:12px; flex-direction:column; gap:5px; }
 .mobile-nav { display:flex; position:fixed; left:0; right:0; bottom:0; top:auto; z-index:30; height:calc(58px + env(safe-area-inset-bottom)); padding:5px 8px calc(5px + env(safe-area-inset-bottom)); justify-content:space-around; align-items:center; background:rgba(255,255,255,.97); border-top:1px solid var(--line); border-bottom:0; box-shadow:0 -5px 18px rgba(21,37,56,.06); }
 .mobile-nav a { flex:1; text-align:center; color:#7e8d99; font-size:11px; padding:11px 4px; border:0; border-radius:8px; }
