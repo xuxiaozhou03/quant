@@ -31,7 +31,7 @@ A month-end signal uses the last available global market date in that calendar m
 
 - Initial capital: CNY 1,000,000 (configurable).
 - Holdings are tracked in ETF units; cash is tracked separately.
-- Target weights are equal among the selected and tradable target ETFs.
+- Target weights are equal among the selected and tradable target ETFs; target quantities are rounded down to the configured 100-unit ETF lot, leaving residual cash.
 - On a rebalance, frozen untradable holdings remain in the portfolio; the remaining equity is allocated equally across tradable targets.
 - Sells are executed before buys. Buys are scaled down if available cash is insufficient.
 - Equity is cash plus marked position value.
