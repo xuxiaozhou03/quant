@@ -20,6 +20,17 @@ on:
       - "data/robustness/**"
       - "data/provenance/**"
       - ".github/workflows/deploy-pages.yml"
+  workflow_run:
+    workflows:
+      - "Collect ETF data"
+      - "Build ETF features"
+      - "Build market analysis"
+      - "Build signal research"
+      - "Build backtest"
+      - "Build robustness analysis"
+      - "Build portfolio research"
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
