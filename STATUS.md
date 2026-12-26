@@ -14,7 +14,7 @@
 | 5 | 回测框架与基准评估 | 已完成 | 月度 Top10 基线、成本模型、净值/交易数据、验证均完成 |
 | 6 | 稳健性与样本外验证 | 已完成 | 成本/参数/样本/状态/滚动窗口诊断完成，基线未通过 |
 | 7 | 组合构建与风险控制研究 | 已完成 | 权重、波动率目标、风险平价、回撤保护、成本/换手和时间切分诊断完成 |
-| 8 | Web 展示与 GitHub Pages | 进行中 | 静态前端、数据 manifest 和部署 workflow 已建；首次启用 Pages 需仓库设置权限 |
+| 8 | Web 展示与 GitHub Pages | 进行中 | 部署成功，用户确认站点可正常打开；资源、数据请求和核心交互仍待完整验收 |
 | 9 | 研究流程固化与项目交付 | 待执行 | 汇总交付 |
 
 ## 当前阶段
@@ -22,10 +22,10 @@
 **阶段 8：Web 展示与 GitHub Pages**
 
 - 阶段状态：进行中
-- 当前执行任务：完成线上 URL、资源路径、数据请求和主要交互的最终 smoke test；随后关闭阶段 8
+- 当前执行任务：补齐资源路径、静态数据请求、刷新直达路由、桌面/移动端及核心交互 smoke test；随后关闭阶段 8
 - 前置阶段：阶段 1–7 已完成
-- 当前进展：Pages 已成功部署，地址 https://xuxiaozhou03.github.io/quant/；部署运行 `51901835130` 成功，构建、静态数据生成、manifest 引用校验、前端语法检查、Pages 配置和 artifact 上传均通过。部署日志确认 Pages 状态 `Reported success!`。
-- 当前限制：当前执行环境无法直接访问 `github.io` 站点（网页读取工具返回不可访问，运行容器 DNS 无法解析外网），因此尚不能独立完成真实浏览器中的页面渲染、资源请求、移动端和交互 smoke test。部署本身已成功，不再存在 Pages 权限阻塞。
+- 当前进展：Pages 已成功部署，地址 https://xuxiaozhou03.github.io/quant/；用户已确认站点可正常打开、页面显示正常。部署运行 `51901835130` 的 build 与 deploy jobs 均成功，静态数据生成、manifest 引用校验、前端语法检查、Pages 配置和 artifact 上传均通过。部署日志确认 Pages 状态 `Reported success!`。
+- 当前限制：用户已确认线上页面显示正常；但当前执行环境无法直接访问 `github.io` 站点（网页读取工具返回不可访问，运行容器 DNS 无法解析外网），因此尚不能独立验证资源/数据请求、刷新直达路由、移动端布局和各项交互。部署本身已成功，不再存在 Pages 权限阻塞。
 
 ## 已完成阶段记录
 
@@ -42,7 +42,6 @@
 - 已创建纯静态前端 `web/index.html`、`web/styles.css`、`web/app.js`，包含市场总览、ETF 搜索/排序/分页、ETF 详情、市场分析和回测/组合展示。
 - 已创建 `scripts/build_web_data.py` 与 `scripts/validate_web_data.py`；manifest 和静态数据引用校验通过，442 只 ETF、13 组回测运行可被索引。
 - `node --check web/app.js` 已通过；GitHub Pages 部署 workflow 已创建。
-- 部署当前卡在首次 Pages site 创建：GitHub 集成返回 Resource not accessible by integration。需仓库管理员在 Settings → Pages 设置 Source = GitHub Actions，之后重新运行 Deploy GitHub Pages。
 - 详细方案：`docs/web-dashboard.md`。
 
 
