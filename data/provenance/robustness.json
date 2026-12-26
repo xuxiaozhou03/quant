@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "stage": "robustness",
-  "generated_at": "2026-12-26T06:01:34.785570+00:00",
-  "source_commit": "4de642e9081168a5c386ed30b64bed04cad1ef90",
-  "data_version": "4de642e9081168a5c386ed30b64bed04cad1ef90",
+  "generated_at": "2026-12-26T06:05:39.839361+00:00",
+  "source_commit": "c43c86ae1ba9b636f3519fefbebd707932648922",
+  "data_version": "c43c86ae1ba9b636f3519fefbebd707932648922",
   "workflow": {
     "repository": "xuxiaozhou03/quant",
-    "run_id": "51906100195",
+    "run_id": "51906661413",
     "run_attempt": "1",
-    "run_url": "https://github.com/xuxiaozhou03/quant/actions/runs/51906100195"
+    "run_url": "https://github.com/xuxiaozhou03/quant/actions/runs/51906661413"
   },
   "configs": [
     {
