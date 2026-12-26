@@ -56,7 +56,20 @@ jobs:
             echo "No collection status changes to commit."
           else
             git commit -m "data: record ETF collection task status"
-            git push
+            for attempt in 1 2 3 4 5; do
+              git fetch origin main
+              git rebase origin/main
+              if git push; then
+                echo "Push succeeded on attempt $attempt."
+                exit 0
+              fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "Push failed after 5 attempts."
+                exit 1
+              fi
+              echo "Concurrent commit detected; rebasing and retrying."
+              sleep 2
+            done
           fi
       - name: Upload validation report
         if: always()
