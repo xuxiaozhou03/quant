@@ -17,13 +17,19 @@ RETURN_WINDOWS = (1, 5, 20, 60)
 VOL_WINDOWS = (20, 60)
 DRAWDOWN_WINDOWS = (20, 60)
 AMOUNT_WINDOWS = (20, 60)
-MIN_TREND_SAMPLE = 30
-RISK_LOOKBACK = 252
-MIN_RISK_HISTORY = 60
-STRONG_BREADTH = 0.55
-WEAK_BREADTH = 0.45
-RISK_HIGH_PERCENTILE = 80.0
-RISK_LOW_PERCENTILE = 20.0
+CONFIG_PATH = Path("config/market_analysis.json")
+CONFIG = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+MIN_TREND_SAMPLE = int(CONFIG["trend"]["minimum_valid_etfs"])
+RISK_LOOKBACK = int(CONFIG["risk"]["lookback_market_dates"])
+MIN_RISK_HISTORY = int(CONFIG["risk"]["minimum_valid_history"])
+STRONG_BREADTH = float(CONFIG["trend"]["strong_advancing_ratio_gte"])
+WEAK_BREADTH = float(CONFIG["trend"]["weak_advancing_ratio_lte"])
+RISK_HIGH_PERCENTILE = float(CONFIG["risk"]["high_percentile_gte"])
+RISK_LOW_PERCENTILE = float(CONFIG["risk"]["low_percentile_lte"])
+MIN_CORRELATION_PAIRS = int(CONFIG["correlation"]["minimum_pairs"])
+RANK_CHANGE_LOOKBACK = int(CONFIG["strength"]["rank_change_lookback_observations"])
+PERSISTENCE_LOOKBACK = int(CONFIG["strength"]["top_quintile_persistence_market_dates"])
+TOP_QUINTILE_FRACTION = float(CONFIG["strength"]["top_quintile_fraction"])
 
 
 def read_json(path: Path) -> Any:
@@ -81,7 +87,7 @@ def distribution(values: list[float]) -> dict[str, float | None]:
 
 
 def correlation(pairs: list[tuple[float, float]]) -> float | None:
-    if len(pairs) < MIN_TREND_SAMPLE:
+    if len(pairs) < MIN_CORRELATION_PAIRS:
         return None
     left = [pair[0] for pair in pairs]
     right = [pair[1] for pair in pairs]
@@ -266,7 +272,7 @@ def latest_etf_panel(
     latest_date = max(all_dates)
     metadata = {str(item["code"]): item for item in etfs}
     dates = sorted({row["date"] for rows in feature_sets.values() for row in rows})
-    recent_dates = dates[-20:]
+    recent_dates = dates[-PERSISTENCE_LOOKBACK:]
     by_date: dict[str, list[dict[str, Any]]] = daily_cross_sections(feature_sets)
     valid_return20_count = {
         day: sum(finite(item.get("return_20d")) is not None for item in items)
@@ -293,7 +299,7 @@ def latest_etf_panel(
         if feature is None:
             continue
         history = feature_sets[code]
-        previous = history[-6] if len(history) >= 6 else None
+        previous = history[-(RANK_CHANGE_LOOKBACK + 1)] if len(history) > RANK_CHANGE_LOOKBACK else None
         current_rank = finite(feature.get("return_20d_rank"))
         previous_rank = finite(previous.get("return_20d_rank")) if previous else None
         current_momentum = finite(feature.get("return_20d"))
@@ -309,7 +315,7 @@ def latest_etf_panel(
             recent_feature = recent_by_day.get(recent_day)
             sample_count = valid_return20_count.get(recent_day, 0)
             rank = finite(recent_feature.get("return_20d_rank")) if recent_feature else None
-            if rank is not None and sample_count and rank <= math.ceil(sample_count * 0.2):
+            if rank is not None and sample_count and rank <= math.ceil(sample_count * TOP_QUINTILE_FRACTION):
                 top_quintile_days += 1
         meta = metadata[code]
         row = {
@@ -450,11 +456,11 @@ def build() -> dict[str, int | str]:
         "strength": {
             "rank_change_5d": "rank 5 ETF trading observations earlier minus current rank; positive means rank improved",
             "momentum_change_5d": "current return_20d minus return_20d five ETF trading observations earlier",
-            "top_quintile_persistence": "count of the latest 20 market dates where return_20d rank is in the top 20 percent of valid ETFs",
+            "top_quintile_persistence": f"count of the latest {PERSISTENCE_LOOKBACK} market dates where return_20d rank is in the top {TOP_QUINTILE_FRACTION:.0%} of valid ETFs",
         },
         "risk_return_relationship": {
             "metric": "same-date cross-sectional Pearson correlation between return_20d and volatility_20d",
-            "minimum_pairs": MIN_TREND_SAMPLE,
+            "minimum_pairs": MIN_CORRELATION_PAIRS,
             "interpretation": "descriptive association, not causation or forecast",
         },
         "valuation_return_relationship": {
