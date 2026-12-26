@@ -329,7 +329,7 @@
 
 ## 阶段 9：研究流程固化与项目交付
 
-**状态：进行中。**
+**状态：已完成。**
 
 ### 目标
 让数据更新、特征构建、分析、实验、回测和 Pages 展示形成可复现的研究流程。
@@ -338,9 +338,9 @@
 - [x] 整理统一配置、运行入口和任务依赖（config/pipeline.json、scripts/run_pipeline.py）。
 - [x] 固化数据版本、参数、代码版本和实验结果之间的关联（6 个研究阶段 provenance 已生成，记录 source commit、配置 SHA-256、输入/输出指纹和 workflow run；原始数据输入由 features provenance 绑定，collection.json 将在下一次成功采集时生成）。
 - [x] 完善 CI、测试、日志、失败恢复和结果归档（采集整批事务、失败回滚、pipeline run JSON 日志、56 项单元测试）。
-- [ ] 固化 GitHub Pages 的数据发布、部署和版本追溯流程（前端链接与 smoke test 已实现，等待含阶段 provenance 的线上版本验收）。
+- [x] 固化 GitHub Pages 的数据发布、部署和版本追溯流程（Pages 自动监听研究 workflow_run；线上索引包含 6 个阶段 provenance，Playwright 实际读取并验证）。
 - [x] 编写数据字典、研究方法、回测口径和使用说明（docs/data-dictionary.md、docs/research-workflow.md 及既有研究/回测文档）。
-- [ ] 形成项目总览和阶段成果报告。
+- [x] 形成项目总览和阶段成果报告（README.md、docs/project-final-report.md）。
 - [x] 盘点未解决问题及后续维护事项（docs/maintenance.md）。
 
 **交付物：** 可复现的研究工作流、静态展示站点运维文档、项目文档和最终总结。
