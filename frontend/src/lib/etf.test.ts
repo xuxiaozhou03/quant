@@ -34,7 +34,7 @@ describe("ETF list data", () => {
     const partial = { ...latest, data: latest.data.slice(0, 2), universe: { ...latest.universe, etf_count: 2 } };
     const rows = combineEtfRows(metadata, partial);
     expect(rows[2]).toMatchObject({ code: "518880.SH", name: "黄金ETF", category_name: "黄金" });
-    expect(rows[2].return_1d).toBeUndefined();
+    expect(rows[2]?.return_1d).toBeUndefined();
   });
 
   it("uses stable sort, global rank, and requested page size", () => {
