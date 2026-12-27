@@ -10,7 +10,19 @@ const fixtures = {
   "manifest.json": {
     latest_feature_date: "2026-12-25",
     universe: { etf_count: 2 },
-    datasets: { market_daily: "analysis/market/daily.json", market_leaders_index: "market/daily_leaders/index.json" },
+    etfs: [
+      { code: "510300.SH", name: "沪深300ETF", category_id: "broad", category_name: "沪深300", category_parent_name: "宽基指数", scale: 100 },
+      { code: "159915.SZ", name: "创业板ETF", category_id: "broad", category_name: "创业板", category_parent_name: "宽基指数", scale: 80 },
+    ],
+    datasets: { market_daily: "analysis/market/daily.json", market_leaders_index: "market/daily_leaders/index.json", etf_latest: "analysis/etf/latest.json" },
+  },
+  "analysis/etf/latest.json": {
+    schema_version: 1,
+    dataset: "etf_latest",
+    feature_date: "2026-12-25",
+    universe: { etf_count: 2, membership_mode: "current_filtered_universe_not_point_in_time" },
+    fields: ["code", "return_1d", "return_5d", "return_20d", "return_60d", "return_120d", "return_250d"],
+    data: [["510300.SH", 0.01, 0.02, 0.03, 0.04, null, null], ["159915.SZ", -0.02, -0.01, 0.05, 0.06, null, null]],
   },
   "analysis/market/daily.json": {
     fields: ["date", "return_1d_count", "return_1d_advancers", "return_1d_decliners", "return_1d_unchanged", "return_1d_advancing_ratio", "return_1d_declining_ratio", "return_1d_unchanged_ratio", "return_1d_mean", "return_1d_median", "return_1d_p90", "return_1d_p10", "return_1d_max", "return_1d_min", "market_state"],
@@ -53,6 +65,9 @@ try {
   await desktop.getByText("市场宽度").waitFor();
   await desktop.getByLabel("交易日期").waitFor();
   await desktop.getByText("沪深300ETF").waitFor();
+  await desktop.goto(`${base}#/etfs`, { waitUntil: "networkidle" });
+  await desktop.getByText("特征日期 2026-12-25 · 全市场样本排名").waitFor();
+  await desktop.getByRole("button", { name: /20日/ }).waitFor();
   assert.equal(await desktop.getByRole("navigation", { name: "移动端底部导航" }).isVisible(), false,
     "mobile bottom navigation must stay hidden on desktop");
 
@@ -66,6 +81,9 @@ try {
   await mobile.getByText("市场宽度").waitFor();
   assert.equal(await mobile.getByRole("navigation", { name: "移动端底部导航" }).isVisible(), true,
     "mobile bottom navigation must be visible on mobile");
+  await mobile.getByRole("link", { name: "ETF" }).click();
+  await mobile.getByText("特征日期 2026-12-25 · 全市场样本排名").waitFor();
+  await mobile.getByText("沪深300ETF").waitFor();
   const dimensions = await mobile.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
     document: document.documentElement.scrollWidth,
@@ -80,7 +98,7 @@ try {
     status: "success",
     url: base,
     viewports: ["1440x900", "390x844"],
-    checks: ["market data loading", "market breadth", "leaders", "responsive bottom navigation", "horizontal overflow", "browser errors"],
+    checks: ["market data loading", "market breadth", "leaders", "ETF route and table", "mobile navigation", "horizontal overflow", "browser errors"],
   }, null, 2));
 } finally {
   await browser.close();
