@@ -54,15 +54,16 @@ function aggregateBars(source: Bar[], period: "week" | "month"): Bar[] {
 function toBars(dataset: { fields?: string[]; data?: unknown[][] }): Bar[] {
   const fields = dataset.fields ?? [];
   const index = (names: string[]) => fields.findIndex((field) => names.includes(field.toLowerCase()));
-  const dateI = index(["date", "trade_date", "datetime", "day"]);
-  const openI = index(["open", "open_price"]);
-  const highI = index(["high", "high_price"]);
-  const lowI = index(["low", "low_price"]);
+  const dateI = index(["date", "trade_date", "datetime", "day", "日期"]);
+  const openI = index(["open", "open_price", "开盘"]);
+  const highI = index(["high", "high_price", "最高"]);
+  const lowI = index(["low", "low_price", "最低"]);
   const closeI = index(["close", "close_price", "收盘"]);
   const volumeI = index(["volume", "vol", "成交量"]);
   if ([dateI, openI, highI, lowI, closeI].some((i) => i < 0)) return [];
   return (dataset.data ?? []).flatMap((row) => {
-    const date = String(row[dateI] ?? "");
+    const rawDate = String(row[dateI] ?? "");
+    const date = /^\\d{8}$/.test(rawDate) ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}` : rawDate.slice(0, 10);
     const open = Number(row[openI]), high = Number(row[highI]), low = Number(row[lowI]), close = Number(row[closeI]);
     const volume = volumeI >= 0 ? Number(row[volumeI] ?? 0) : 0;
     if (![open, high, low, close].every(Number.isFinite) || !date) return [];
