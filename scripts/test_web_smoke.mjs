@@ -239,6 +239,27 @@ try {
   assert.match(await failedDetailPage.locator("#app").textContent(), /读取数据失败/, "missing detail asset should be visible");
   await failedDetailPage.close();
 
+  const racePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  trackErrors(racePage);
+  let resolveLeadersRequest;
+  const leadersRequestStarted = new Promise(resolve => { resolveLeadersRequest = resolve; });
+  await racePage.route("**/data/market/daily_leaders/index.json", async route => {
+    resolveLeadersRequest();
+    await new Promise(resolve => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  await racePage.goto(base, { waitUntil: "domcontentloaded" });
+  await Promise.race([
+    leadersRequestStarted,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("market leaders request did not start")), 10000))
+  ]);
+  await racePage.evaluate(() => { location.hash = "#/research"; });
+  await racePage.waitForSelector(".run-card");
+  await racePage.waitForTimeout(500);
+  assert.ok(await racePage.locator(".run-card").count() >= 4, "latest route should render after a delayed previous route");
+  assert.equal(await racePage.locator(".market-date-bar").count(), 0, "stale market render must not overwrite the latest research route");
+  await racePage.close();
+
   assert.deepEqual(pageErrors, [], "browser should not raise uncaught JavaScript errors");
   assert.deepEqual(failedDataRequests, [], "normal static JSON requests should not fail");
   console.log(JSON.stringify({
