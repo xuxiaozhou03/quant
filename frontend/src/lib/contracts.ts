@@ -23,6 +23,13 @@ export const EtfManifestItemSchema = z.object({
   feature_date: DateStringSchema.nullable().optional(),
   feature_path: z.string().optional(),
   kline_path: z.string().optional(),
+  latest_price: z.number().nullable().optional(),
+  latest_amount: z.number().nullable().optional(),
+  valuation_paths: z.object({
+    PE: z.string().nullable().optional(),
+    PB: z.string().nullable().optional(),
+    PS: z.string().nullable().optional(),
+  }).nullable().optional(),
   latest: z.record(z.string(), z.unknown()).nullable().optional(),
 }).passthrough();
 
@@ -111,3 +118,30 @@ export type EtfManifestItem = z.infer<typeof EtfManifestItemSchema>;
 export type Manifest = z.infer<typeof ManifestSchema>;
 export type ColumnarDataset = z.infer<typeof ColumnarDatasetSchema>;
 export type EtfLatestDataset = z.infer<typeof EtfLatestSchema>;
+
+
+const EtfHistorySchema = z.object({
+  code: z.string().min(1),
+  fields: z.array(z.string().min(1)),
+  data: z.array(z.array(z.unknown())),
+}).passthrough().superRefine((dataset, context) => {
+  const seen = new Set<string>();
+  dataset.fields.forEach((field, index) => {
+    if (seen.has(field)) context.addIssue({ code: "custom", path: ["fields", index], message: `字段重复：${field}` });
+    seen.add(field);
+  });
+  const dateIndex = dataset.fields.indexOf("date");
+  if (dateIndex < 0) context.addIssue({ code: "custom", path: ["fields"], message: "历史序列缺少 date 字段" });
+  dataset.data.forEach((row, index) => {
+    if (row.length !== dataset.fields.length) {
+      context.addIssue({ code: "custom", path: ["data", index], message: `第 ${index + 1} 行字段数与 fields 不一致` });
+    }
+    if (dateIndex >= 0 && typeof row[dateIndex] !== "string") {
+      context.addIssue({ code: "custom", path: ["data", index, dateIndex], message: "历史序列日期必须是字符串" });
+    }
+  });
+});
+
+export const EtfKlineSchema = EtfHistorySchema;
+export const EtfFeatureHistorySchema = EtfHistorySchema;
+export type EtfHistoryDataset = z.infer<typeof EtfHistorySchema>;
