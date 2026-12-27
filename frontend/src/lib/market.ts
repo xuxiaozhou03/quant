@@ -62,7 +62,7 @@ export function rankEtfs<T extends DataRow & { code: string }>(
       if (a.value !== null && b.value !== null && a.value !== b.value) return (a.value - b.value) * sign;
       return a.index - b.index;
     })
-    .map(({ row, value }, index, sorted) => ({
+    .map(({ row, value }, index) => ({
       ...row,
       rank: value === null ? null : index + 1,
     }));
