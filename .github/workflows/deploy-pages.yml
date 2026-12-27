@@ -8,6 +8,7 @@ on:
       - "scripts/build_web_data.py"
       - "scripts/validate_web_data.py"
       - "scripts/test_web_smoke.mjs"
+      - "scripts/test_web_live.mjs"
       - "tests/web/**"
       - "package.json"
       - "data/etf/**"
@@ -102,3 +103,24 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify-live:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: deploy
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Web test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install browser smoke-test runtime
+        run: npx playwright install --with-deps chromium
+      - name: Verify published GitHub Pages homepage
+        env:
+          SMOKE_BASE_URL: https://xuxiaozhou03.github.io/quant/
+        run: node scripts/test_web_live.mjs
