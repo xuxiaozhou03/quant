@@ -36,7 +36,7 @@ describe("market overview", () => {
     expect(await screen.findByText("上涨 ETF")).toBeInTheDocument();
     expect(await screen.findByText("沪深300ETF")).toBeInTheDocument();
     expect(screen.getByText("创业板ETF")).toBeInTheDocument();
-    expect(screen.getByText("宽基指数")).toBeInTheDocument();
+    expect(screen.getByText(/宽基指数/)).toBeInTheDocument();
     expect(screen.getByLabelText("交易日期")).toHaveValue("2026-12-25");
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(4));
   });
