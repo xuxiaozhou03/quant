@@ -40,7 +40,7 @@ describe("ETF list data", () => {
   it("uses stable sort, global rank, and requested page size", () => {
     const rows = combineEtfRows(metadata, latest);
     expect(sortRows(rows, "return_20d", "desc").map((row) => row.code)).toEqual(["159915.SZ", "510300.SH", "518880.SH"]);
-    expect(rankEtfs(rows, "return_20d").map((row) => row.rank)).toEqual([2, 1, 3]);
+    expect(rankEtfs(rows, "return_20d").map((row) => [row.code, row.rank])).toEqual([["159915.SZ", 1], ["510300.SH", 2], ["518880.SH", null]]);
     expect(paginate(rows, 2, 2).items.map((row) => row.code)).toEqual(["518880.SH"]);
   });
 });
