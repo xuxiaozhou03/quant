@@ -240,6 +240,7 @@ import { cls, date, esc, fmt, integer, money, number, p, pct, rows } from "./cor
   async function render() {
     const parts=decodeURIComponent(location.hash||"#/").replace(/^#\/?/,"").split("/").filter(Boolean);
     app.classList.toggle("etf-fullscreen",parts[0]==="etfs"&&!parts[1]);
+    app.classList.toggle("backtest-fullscreen",parts[0]==="backtests");
     try {
       if(!manifest){
         app.innerHTML='<div class="loading-state"><div class="loader"></div><p>正在载入数据清单…</p></div>';
