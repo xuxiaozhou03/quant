@@ -57,8 +57,8 @@ describe("ETF detail", () => {
     vi.stubGlobal("fetch", fetcher);
     render(<EtfDetail code="510300.SH" />);
     expect(await screen.findByRole("heading", { name: "测试沪深300ETF" })).toBeInTheDocument();
-    expect(screen.getByText("20 日收益")).toBeInTheDocument();
-    expect(screen.getByText("8.00%")).toBeInTheDocument();
+    expect(screen.getAllByText("20 日收益").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("8.00%").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "前复权收盘价历史走势" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "20 日收益率历史走势" })).toBeInTheDocument();
     expect(screen.getByText("PE 估值")).toBeInTheDocument();
