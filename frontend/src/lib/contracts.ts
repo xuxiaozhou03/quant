@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const DateStringSchema = z.string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须为 YYYY-MM-DD")
+  .regex(/^\\d{4}-\\d{2}-\\d{2}$/, "日期必须为 YYYY-MM-DD")
   .refine((value) => {
     const [year = 0, month = 0, day = 0] = value.split("-").map(Number);
     if (year === 0 || month === 0 || day === 0) return false;
@@ -14,7 +14,15 @@ const DateStringSchema = z.string()
 export const EtfManifestItemSchema = z.object({
   code: z.string().min(1),
   name: z.string().min(1),
+  category_id: z.string().optional(),
   category_name: z.string().optional(),
+  category_parent_name: z.string().optional(),
+  scale: z.number().nullable().optional(),
+  index_name: z.string().nullable().optional(),
+  index_code: z.string().nullable().optional(),
+  feature_date: DateStringSchema.nullable().optional(),
+  feature_path: z.string().optional(),
+  kline_path: z.string().optional(),
   latest: z.record(z.string(), z.unknown()).nullable().optional(),
 }).passthrough();
 
@@ -73,6 +81,33 @@ export const ColumnarDatasetSchema = z.object({
   });
 });
 
+export const EtfLatestSchema = z.object({
+  schema_version: z.number().int().positive(),
+  dataset: z.literal("etf_latest"),
+  feature_date: DateStringSchema,
+  universe: z.object({
+    etf_count: z.number().int().nonnegative(),
+    membership_mode: z.string(),
+  }).passthrough(),
+  fields: z.array(z.string().min(1)),
+  data: z.array(z.array(z.unknown())),
+}).passthrough().superRefine((dataset, context) => {
+  const seen = new Set<string>();
+  dataset.fields.forEach((field, index) => {
+    if (seen.has(field)) context.addIssue({ code: "custom", path: ["fields", index], message: `字段重复：${field}` });
+    seen.add(field);
+  });
+  dataset.data.forEach((row, index) => {
+    if (row.length !== dataset.fields.length) {
+      context.addIssue({ code: "custom", path: ["data", index], message: `第 ${index + 1} 行字段数与 fields 不一致` });
+    }
+  });
+  if (dataset.data.length !== dataset.universe.etf_count) {
+    context.addIssue({ code: "custom", path: ["data"], message: "ETF latest 行数与样本数量不一致" });
+  }
+});
+
 export type EtfManifestItem = z.infer<typeof EtfManifestItemSchema>;
 export type Manifest = z.infer<typeof ManifestSchema>;
 export type ColumnarDataset = z.infer<typeof ColumnarDatasetSchema>;
+export type EtfLatestDataset = z.infer<typeof EtfLatestSchema>;
