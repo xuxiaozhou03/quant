@@ -68,7 +68,7 @@ function LeaderTable({ title, items, direction }: { title: string; items: Market
               <tbody>
                 {items.slice(0, 8).map((item) => (
                   <tr key={item.code} className="border-t border-border/70">
-                    <td className="px-4 py-3"><div className="max-w-32 truncate font-medium">{item.name}</div><div className="text-[11px] text-muted-foreground">{item.code}</div></td>
+                    <td className="px-4 py-3"><a href={"#/etfs/" + encodeURIComponent(item.code)} className="block max-w-32 truncate font-medium hover:underline">{item.name}</a><div className="text-[11px] text-muted-foreground">{item.code}</div></td>
                     <td className="max-w-28 truncate px-3 py-3 text-xs text-muted-foreground">{item.category_name ?? "其他"}</td>
                     <td className="px-4 py-3 text-right"><ReturnValue value={item.return_1d} /></td>
                     <td className="px-4 py-3 text-right"><ReturnValue value={item.return_20d} /></td>
