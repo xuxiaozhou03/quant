@@ -18,9 +18,9 @@ describe("Card composition", () => {
     expect(screen.getByText("上涨 120 / 下跌 80")).toBeInTheDocument();
   });
 
-  it("merges consumer classes without dropping the base surface", () => {
-    const { container } = render(<Card className="border-2">内容</Card>);
-    expect(container.firstChild).toHaveClass("rounded-xl", "border-2", "bg-card");
+  it("allows consumer border color utilities to override the semantic default", () => {
+    const { container } = render(<Card className="border-red-500">内容</Card>);
+    expect(container.firstChild).toHaveClass("rounded-xl", "border-red-500", "bg-card");
     expect(container.firstChild).not.toHaveClass("border-border");
   });
 });
