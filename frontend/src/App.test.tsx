@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { staticDataClient } from "./lib/data-client";
 
 const manifest = {
   latest_feature_date: "2026-12-25",
@@ -20,7 +21,10 @@ const leaders = {
   }],
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  staticDataClient.clear();
+  vi.unstubAllGlobals();
+});
 
 describe("market overview", () => {
   it("loads static datasets and renders the selected market snapshot", async () => {
