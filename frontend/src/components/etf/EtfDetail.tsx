@@ -91,6 +91,11 @@ function ChartCard({ title, rows, field, formatter }: {
   );
 }
 
+function rankLabel(value: unknown): string {
+  const number = toFiniteNumber(value);
+  return number === null ? "—" : Math.trunc(number).toLocaleString("zh-CN");
+}
+
 function percentile(value: unknown): string {
   const number = toFiniteNumber(value);
   return number === null ? "—" : formatPercent(number / 100);
@@ -232,8 +237,8 @@ export default function EtfDetail({ code }: { code: string }) {
         </section>
 
         <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Card className="gap-1 py-3"><CardContent className="px-3"><p className="text-xs text-muted-foreground">20 日收益</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatPercent(snapshot.return_20d)}</p><p className="mt-1 text-[11px] text-muted-foreground">全市场排名 {snapshot.return_20d_rank ?? "—"}</p></CardContent></Card>
-          <Card className="gap-1 py-3"><CardContent className="px-3"><p className="text-xs text-muted-foreground">60 日收益</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatPercent(snapshot.return_60d)}</p><p className="mt-1 text-[11px] text-muted-foreground">全市场排名 {snapshot.return_60d_rank ?? "—"}</p></CardContent></Card>
+          <Card className="gap-1 py-3"><CardContent className="px-3"><p className="text-xs text-muted-foreground">20 日收益</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatPercent(snapshot.return_20d)}</p><p className="mt-1 text-[11px] text-muted-foreground">全市场排名 {rankLabel(snapshot.return_20d_rank)}</p></CardContent></Card>
+          <Card className="gap-1 py-3"><CardContent className="px-3"><p className="text-xs text-muted-foreground">60 日收益</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatPercent(snapshot.return_60d)}</p><p className="mt-1 text-[11px] text-muted-foreground">全市场排名 {rankLabel(snapshot.return_60d_rank)}</p></CardContent></Card>
           <Card className="gap-1 py-3"><CardContent className="px-3"><p className="text-xs text-muted-foreground">20 日波动</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatPercent(snapshot.volatility_20d)}</p><p className="mt-1 text-[11px] text-muted-foreground">60 日 {formatPercent(snapshot.volatility_60d)}</p></CardContent></Card>
           <Card className="gap-1 py-3"><CardContent className="px-3"><p className="text-xs text-muted-foreground">基金规模</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatMoney(item.scale)}</p><p className="mt-1 text-[11px] text-muted-foreground">20 日均成交额 {formatMoney(snapshot.amount_ma_20d)}</p></CardContent></Card>
         </section>
