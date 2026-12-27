@@ -25,7 +25,9 @@ try {
       assert.equal(response?.status(), 200, "published homepage must return HTTP 200");
       await page.waitForFunction(() =>
         document.querySelector(".market-date-bar") || document.querySelector(".error-state"),
-      { timeout: 20000 });
+        null,
+        { timeout: 20000 }
+      );
       const errorText = await page.locator(".error-state").textContent().catch(() => "");
       assert.ok(await page.locator(".market-date-bar").count(), `homepage must render market overview; got: ${errorText}`);
       loaded = true;
