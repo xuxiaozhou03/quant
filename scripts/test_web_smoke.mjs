@@ -218,8 +218,8 @@ try {
   }));
   await provenancePage.goto(base, { waitUntil: "networkidle" });
   await provenancePage.waitForSelector(".market-date-bar");
-  assert.ok(await provenancePage.locator("#provenance-link").isVisible(), "dashboard should expose provenance link when metadata exists");
-  assert.ok((await provenancePage.locator("#provenance-link").getAttribute("href")).includes("provenance/index.json"));
+  assert.ok(await provenancePage.locator("#provenance-footer-link").isVisible(), "dashboard footer should expose provenance link when metadata exists");
+  assert.ok((await provenancePage.locator("#provenance-footer-link").getAttribute("href")).includes("provenance/index.json"));
   await provenancePage.close();
 
   const failedPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
