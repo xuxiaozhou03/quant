@@ -1,4 +1,4 @@
-import { z, type ZodType } from "zod";
+import type { ZodType } from "zod";
 
 export class StaticDataError extends Error {
   constructor(message: string, readonly path: string, options?: ErrorOptions) {
