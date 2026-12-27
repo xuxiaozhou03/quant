@@ -127,6 +127,9 @@ try {
 
   await page.goto(base + "#/backtests", { waitUntil: "networkidle" });
   await waitContent("a.run-card");
+  assert.ok(await page.locator("#app.backtest-fullscreen").count(), "desktop backtest route should use the full-screen shell");
+  assert.equal(await page.locator(".footer").isVisible(), false, "desktop backtest full-screen should hide the footer");
+  assert.equal(await page.locator("#app").evaluate(el => getComputedStyle(el).maxWidth), "none", "desktop backtest content should use the full viewport width");
   const firstRun = page.locator("a.run-card").first();
   assert.ok(await firstRun.count(), "at least one backtest should be indexed");
   const runHref = await firstRun.getAttribute("href");
@@ -176,6 +179,17 @@ try {
   await page.locator("#page-size").selectOption("100");
   await page.locator("#next").click();
   assert.match(await page.locator(".pagination").textContent(), /2 \/ /, "mobile pagination should advance to page two");
+
+  await page.goto(base + "#/backtests", { waitUntil: "networkidle" });
+  await waitContent("a.run-card");
+  assert.ok(await page.locator("#app.backtest-fullscreen").count(), "mobile backtest route should use the full-screen shell");
+  assert.equal(await page.locator(".footer").isVisible(), false, "mobile backtest full-screen should hide the footer");
+  assert.ok(await page.locator(".mobile-nav").isVisible(), "mobile bottom navigation should remain available on the backtest page");
+  const backtestDimensions = await page.evaluate(() => ({
+    client: document.documentElement.clientWidth,
+    app: document.querySelector("#app").getBoundingClientRect().width
+  }));
+  assert.ok(Math.abs(backtestDimensions.app - backtestDimensions.client) <= 1, `mobile backtest content should span the viewport: ${JSON.stringify(backtestDimensions)}`);
 
   const emptyPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   trackErrors(emptyPage);

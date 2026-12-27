@@ -376,3 +376,39 @@ tbody tr:hover { background:#f8fafc; }
   .market-date-bar .section-note { margin-left:auto; }
   .quote-table th,.quote-table td { padding-top:12px; padding-bottom:12px; }
 }
+
+
+/* Full-screen backtest workspace */
+#app.backtest-fullscreen {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+}
+#app.backtest-fullscreen + .footer { display: none; }
+#app.backtest-fullscreen > .page-actions {
+  padding: 10px 12px 0;
+}
+#app.backtest-fullscreen > .grid,
+#app.backtest-fullscreen > .card,
+#app.backtest-fullscreen > .notice {
+  margin-left: 12px;
+  margin-right: 12px;
+}
+#app.backtest-fullscreen > .grid.kpi-grid {
+  margin-top: 10px;
+}
+@media (min-width: 761px) {
+  #app.backtest-fullscreen > .grid,
+  #app.backtest-fullscreen > .card,
+  #app.backtest-fullscreen > .notice {
+    margin-left: 20px;
+    margin-right: 20px;
+  }
+}
+@media (max-width: 760px) {
+  #app.backtest-fullscreen > .grid.kpi-grid {
+    margin-top: 8px;
+  }
+}
