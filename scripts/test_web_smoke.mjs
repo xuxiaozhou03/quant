@@ -93,7 +93,7 @@ try {
   }
   let provenanceStageCount = 0;
   if (manifest.datasets.provenance_index) {
-    assert.ok(await page.locator("#provenance-footer-link").isVisible(), "real manifest should expose provenance link in the footer");
+    assert.equal(await page.locator(".footer").isVisible(), false, "ETF full-screen should hide the footer");
     const provenance = await page.evaluate(async path => (await fetch("./data/" + path)).json(), manifest.datasets.provenance_index);
     assert.ok(provenance.stages.length >= 4, "published provenance index should contain research stages");
     assert.ok(provenance.stages.some(item => item.stage === "backtest"), "provenance index should include backtest metadata");
@@ -103,8 +103,11 @@ try {
 
   await page.locator(".quote-table th[data-sort='return_60d']").click();
   const sorted60d = manifest.etfs.slice().sort((a,b) => {
-    const av = Number(a.latest?.return_60d), bv = Number(b.latest?.return_60d);
-    return (Number.isFinite(bv) ? bv : -Infinity) - (Number.isFinite(av) ? av : -Infinity);
+    const av = a.latest?.return_60d == null ? null : Number(a.latest.return_60d);
+    const bv = b.latest?.return_60d == null ? null : Number(b.latest.return_60d);
+    if (av === null) return 1;
+    if (bv === null) return -1;
+    return bv - av;
   });
   assert.ok((await page.locator(".quote-table tbody tr").first().locator("a").getAttribute("href")).includes(encodeURIComponent(sorted60d[0].code)), "ETF table header should sort by selected return horizon");
   await page.locator("#page-size").selectOption("100");
@@ -154,6 +157,7 @@ try {
 
   await page.goto(base + "#/etfs", { waitUntil: "networkidle" });
   await waitContent(".etf-page");
+  assert.ok(await page.locator("#app.etf-fullscreen").count(), "mobile ETF route should use the full-screen shell");
   assert.equal(await page.locator(".etf-toolbar, #etf-search, #etf-category, #etf-sort").count(), 0, "mobile ETF page should omit the filter toolbar");
   const mobileTable = page.locator(".quote-table");
   assert.equal(await mobileTable.locator("thead th").count(), 9, "mobile ETF table should expose all six return horizons");
@@ -162,8 +166,11 @@ try {
   assert.equal(await mobileTable.locator("tbody tr").first().locator("td").first().evaluate(el => getComputedStyle(el).position), "sticky", "ETF name column should remain fixed while scrolling");
   await page.locator(".quote-table th[data-sort='return_5d']").click();
   const mobileSorted5d = manifest.etfs.slice().sort((a,b) => {
-    const av = Number(a.latest?.return_5d), bv = Number(b.latest?.return_5d);
-    return (Number.isFinite(bv) ? bv : -Infinity) - (Number.isFinite(av) ? av : -Infinity);
+    const av = a.latest?.return_5d == null ? null : Number(a.latest.return_5d);
+    const bv = b.latest?.return_5d == null ? null : Number(b.latest.return_5d);
+    if (av === null) return 1;
+    if (bv === null) return -1;
+    return bv - av;
   });
   assert.ok((await page.locator(".quote-table tbody tr").first().locator("a").getAttribute("href")).includes(encodeURIComponent(mobileSorted5d[0].code)), "mobile table header should sort by 5-day return");
   await page.locator("#page-size").selectOption("100");
