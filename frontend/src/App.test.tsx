@@ -1,20 +1,50 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
-describe("frontend foundation app", () => {
-  it("renders the four product areas in the accessible navigation", () => {
+const manifest = {
+  latest_feature_date: "2026-12-25",
+  universe: { etf_count: 2 },
+  datasets: { market_daily: "analysis/market/daily.json", market_leaders_index: "market/daily_leaders/index.json" },
+};
+const fields = ["date", "return_1d_count", "return_1d_advancers", "return_1d_decliners", "return_1d_unchanged", "return_1d_advancing_ratio", "return_1d_declining_ratio", "return_1d_unchanged_ratio", "return_1d_mean", "return_1d_median", "return_1d_p90", "return_1d_p10", "return_1d_max", "return_1d_min", "market_state"];
+const daily = { fields, data: [["2026-12-25", 2, 1, 1, 0, 0.5, 0.5, 0, 0.01, 0.005, 0.02, -0.01, 0.04, -0.02, "strong_normal_risk"]] };
+const leadersIndex = { schema_version: 1, years: { "2026": "market/daily_leaders/2026.json" } };
+const leaders = {
+  schema_version: 1,
+  dates: [{
+    date: "2026-12-25", sample_count: 2,
+    top: [{ code: "510300.SH", name: "沪深300ETF", category_id: "broad", category_name: "沪深300", category_parent_name: "宽基指数", return_1d: 0.04, return_20d: 0.08 }],
+    bottom: [{ code: "159915.SZ", name: "创业板ETF", category_id: "broad", category_name: "创业板", category_parent_name: "宽基指数", return_1d: -0.02, return_20d: -0.05 }],
+    categories: [{ category_id: "broad", category_parent_name: "宽基指数", category_name: "沪深300", count: 2, advancers: 1, decliners: 1, mean_return_1d: 0.01, median_return_1d: 0.01 }],
+  }],
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("market overview", () => {
+  it("loads static datasets and renders the selected market snapshot", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const payload = url.endsWith("/manifest.json") ? manifest
+        : url.endsWith("/analysis/market/daily.json") ? daily
+        : url.endsWith("/market/daily_leaders/index.json") ? leadersIndex : leaders;
+      return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetcher);
     render(<App />);
-    const navigation = screen.getByRole("navigation", { name: "主导航" });
-    expect(navigation).toBeInTheDocument();
-    for (const label of ["市场", "ETF", "研究", "回测"]) {
-      expect(navigation).toHaveTextContent(label);
-    }
+    expect(await screen.findByText("上涨 ETF")).toBeInTheDocument();
+    expect(await screen.findByText("沪深300ETF")).toBeInTheDocument();
+    expect(screen.getByText("创业板ETF")).toBeInTheDocument();
+    expect(screen.getByText("宽基指数")).toBeInTheDocument();
+    expect(screen.getByLabelText("交易日期")).toHaveValue("2026-12-25");
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(4));
   });
 
-  it("communicates that this is a migration workspace, not production data", () => {
+  it("shows a clear error when static data cannot be loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     render(<App />);
-    expect(screen.getByRole("heading", { name: "前端重构工作台" })).toBeInTheDocument();
-    expect(screen.getByText(/不会覆盖当前 GitHub Pages 线上页面/)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("静态数据请求失败");
+    expect(screen.getByText("市场数据暂时无法加载")).toBeInTheDocument();
   });
 });
