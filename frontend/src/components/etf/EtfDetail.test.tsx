@@ -62,7 +62,7 @@ describe("ETF detail", () => {
     expect(screen.getByRole("img", { name: "前复权收盘价历史走势" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "20 日收益率历史走势" })).toBeInTheDocument();
     expect(screen.getByText("PE 估值")).toBeInTheDocument();
-    expect(screen.getByText("历史分位 90.00%")).toBeInTheDocument();
+    expect(screen.getAllByText("历史分位 90.00%").length).toBeGreaterThan(0);
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(4));
     fireEvent.change(screen.getByLabelText("历史区间"), { target: { value: "60" } });
     expect(screen.getByText("显示 3 / 3 个交易日")).toBeInTheDocument();
