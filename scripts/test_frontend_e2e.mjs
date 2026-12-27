@@ -67,7 +67,7 @@ try {
   await desktop.getByText("沪深300ETF").waitFor();
   await desktop.goto(`${base}#/etfs`, { waitUntil: "networkidle" });
   await desktop.getByText("特征日期 2026-12-25 · 全市场样本排名").waitFor();
-  await desktop.getByRole("button", { name: /20日/ }).waitFor();
+  await desktop.getByRole("button", { name: /^20日$/ }).waitFor();
   assert.equal(await desktop.getByRole("navigation", { name: "移动端底部导航" }).isVisible(), false,
     "mobile bottom navigation must stay hidden on desktop");
 
