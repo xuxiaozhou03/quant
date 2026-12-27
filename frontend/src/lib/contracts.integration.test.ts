@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { EtfLatestSchema, ManifestSchema } from "./contracts";
+import { ColumnarDatasetSchema, EtfFeatureHistorySchema, EtfKlineSchema, EtfLatestSchema, ManifestSchema } from "./contracts";
 import { combineEtfRows } from "./etf";
 
 async function readJson(relativePath: string): Promise<unknown> {
@@ -30,5 +30,28 @@ describe("generated static data contracts", () => {
     expect(rows).toHaveLength(manifest.universe.etf_count);
     expect(new Set(rows.map((row) => row.code)).size).toBe(rows.length);
     expect(rows.every((row) => typeof row.name === "string" && row.name.length > 0)).toBe(true);
+  });
+  it("validates one ETF detail history and any published index valuation paths", async () => {
+    const manifest = ManifestSchema.parse(await readJson("manifest.json"));
+    const item = manifest.etfs?.[0];
+    expect(item?.code).toBeTruthy();
+    expect(item?.feature_path).toBeTruthy();
+    expect(item?.kline_path).toBeTruthy();
+    const [featureRaw, klineRaw] = await Promise.all([
+      readJson(item!.feature_path!),
+      readJson(item!.kline_path!),
+    ]);
+    const feature = EtfFeatureHistorySchema.parse(featureRaw);
+    const kline = EtfKlineSchema.parse(klineRaw);
+    expect(feature.code).toBe(item!.code);
+    expect(kline.code).toBe(item!.code);
+    expect(feature.data.length).toBeGreaterThan(0);
+    expect(kline.data.length).toBeGreaterThan(0);
+    const pePath = item!.valuation_paths?.PE;
+    if (pePath) {
+      const pe = ColumnarDatasetSchema.parse(await readJson(pePath));
+      expect(pe.fields).toContain("date");
+      expect(pe.fields).toContain("value");
+    }
   });
 });
