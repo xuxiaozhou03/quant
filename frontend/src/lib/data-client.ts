@@ -37,7 +37,7 @@ function normalizePath(path: string): string {
 
 export function createStaticDataClient(options: StaticDataClientOptions): StaticDataClient {
   const baseUrl = normalizeBaseUrl(options.baseUrl);
-  const fetcher = options.fetcher ?? fetch;
+  const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
   const cache = new Map<string, Promise<unknown>>();
 
   return {

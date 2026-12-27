@@ -9,9 +9,19 @@ const jsonResponse = (payload: unknown, status = 200): Response => ({
   json: async () => payload,
 }) as Response;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("createStaticDataClient", () => {
+  it("uses the current global fetch when no fetcher is injected", async () => {
+    const client = createStaticDataClient({ baseUrl: "/data" });
+    const fetcher = vi.fn().mockResolvedValue(jsonResponse({ value: 11 }));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(client.get("latest.json", schema)).resolves.toEqual({ value: 11 });
+    expect(fetcher).toHaveBeenCalledWith("/data/latest.json", {
+      headers: { Accept: "application/json" },
+    });
+  });
+
   it("joins the base URL and caches successful responses", async () => {
     const fetcher = vi.fn().mockResolvedValue(jsonResponse({ value: 7 }));
     const client = createStaticDataClient({ baseUrl: "/quant/data/", fetcher });
