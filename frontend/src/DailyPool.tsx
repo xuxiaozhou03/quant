@@ -25,7 +25,31 @@ function saveState(date: string, state: DailyState) {
   try { localStorage.setItem(storageKey(date), JSON.stringify(state)); } catch { /* Storage may be disabled or full. */ }
 }
 function firstPending(items: EtfManifestItem[], decisions: Record<string, Decision>) {
-  return Math.max(0, items.findIndex((item) => !decisions[item.code]));
+  const index = items.findIndex((item) => !decisions[item.code]);
+  return index < 0 ? items.length : index;
+}
+function aggregateBars(source: Bar[], period: "week" | "month"): Bar[] {
+  const groups = new Map<string, Bar[]>();
+  for (const bar of source) {
+    const date = new Date(`${bar.date.slice(0, 10)}T00:00:00Z`);
+    let key = bar.date.slice(0, 7);
+    if (period === "week") {
+      const day = (date.getUTCDay() + 6) % 7;
+      date.setUTCDate(date.getUTCDate() - day);
+      key = date.toISOString().slice(0, 10);
+    }
+    const group = groups.get(key) ?? [];
+    group.push(bar);
+    groups.set(key, group);
+  }
+  return [...groups.entries()].map(([date, group]) => ({
+    date,
+    open: group[0]?.open ?? 0,
+    high: Math.max(...group.map((bar) => bar.high)),
+    low: Math.min(...group.map((bar) => bar.low)),
+    close: group[group.length - 1]?.close ?? 0,
+    volume: group.reduce((sum, bar) => sum + bar.volume, 0),
+  }));
 }
 function toBars(dataset: { fields?: string[]; data?: unknown[][] }): Bar[] {
   const fields = dataset.fields ?? [];
@@ -120,7 +144,7 @@ export default function DailyPool() {
   const detail = items.find((item) => item.code === routeCode);
   const selectionMode = hash === "#/select" || hash.startsWith("#/select/");
   const chartItem = selectionMode ? current : detail;
-  const chartPath = chartItem?.kline_path;
+  const chartPath = chartItem?.kline_path ?? chartItem?.feature_path;
   const [chartData, setChartData] = useState<Bar[]>([]);
   const [chartLoading, setChartLoading] = useState(false);
   useEffect(() => {
@@ -145,8 +169,8 @@ export default function DailyPool() {
   if (selectionMode || detail) {
     const item = chartItem;
     const dailyBars = withBoll(chartData, 120);
-    const weeklyBars = withBoll(chartData.filter((_, i) => i % 5 === 4 || i === chartData.length - 1).map((bar, i, all) => ({ ...bar, date: bar.date })), 100);
-    const monthlyBars = withBoll(chartData.filter((_, i) => i % 21 === 20 || i === chartData.length - 1), 60);
+    const weeklyBars = withBoll(aggregateBars(chartData, "week"), 100);
+    const monthlyBars = withBoll(aggregateBars(chartData, "month"), 60);
     return <main className="min-h-screen bg-background px-3 pb-28 pt-3 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-3">
         <div className="flex items-center justify-between"><button onClick={backHome} className="inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="size-4"/>返回首页</button>{selectionMode && <span className="text-xs text-muted-foreground">{Math.min(nextIndex + 1, items.length)} / {items.length} · 已入池 {selected.length}</span>}</div>
