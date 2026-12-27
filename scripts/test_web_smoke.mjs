@@ -71,7 +71,8 @@ try {
   }
 
   await page.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await waitContent(".etf-toolbar");
+  await waitContent(".etf-page");
+  assert.equal(await page.locator(".etf-toolbar, #etf-search, #etf-category, #etf-sort").count(), 0, "ETF page should omit the filter toolbar");
   const manifest = await page.evaluate(async () => (await fetch("./data/manifest.json")).json());
   assert.ok(manifest.etfs.length > 0, "manifest should contain ETFs");
   const categoryByCode = Object.fromEntries(manifest.etfs.map(item => [item.code, [item.category_id, item.category_name]]));
@@ -100,13 +101,12 @@ try {
   }
   const firstCode = manifest.etfs[0].code;
 
-  const search = page.locator("#etf-search");
-  await search.fill(firstCode);
-  assert.equal(await page.locator("#app tbody tr").count(), 1, "ETF search should filter to the matching code");
-  await search.fill("");
-  await page.locator("#etf-sort").selectOption("return_60d");
-  await page.locator("#sort-dir").click();
-  await page.locator("#etf-category").selectOption("all");
+  await page.locator(".quote-table th[data-sort='return_60d']").click();
+  const sorted60d = manifest.etfs.slice().sort((a,b) => {
+    const av = Number(a.latest?.return_60d), bv = Number(b.latest?.return_60d);
+    return (Number.isFinite(bv) ? bv : -Infinity) - (Number.isFinite(av) ? av : -Infinity);
+  });
+  assert.ok((await page.locator(".quote-table tbody tr").first().locator("a").getAttribute("href")).includes(encodeURIComponent(sorted60d[0].code)), "ETF table header should sort by selected return horizon");
   await page.locator("#page-size").selectOption("100");
   await page.locator("#next").click();
   assert.match(await page.locator(".pagination").textContent(), /2 \/ /);
@@ -153,25 +153,19 @@ try {
   assert.ok(dimensions.scroll <= dimensions.client + 1, `mobile layout overflows horizontally: ${JSON.stringify(dimensions)}`);
 
   await page.goto(base + "#/etfs", { waitUntil: "networkidle" });
-  await waitContent(".etf-toolbar");
+  await waitContent(".etf-page");
+  assert.equal(await page.locator(".etf-toolbar, #etf-search, #etf-category, #etf-sort").count(), 0, "mobile ETF page should omit the filter toolbar");
   const mobileTable = page.locator(".quote-table");
   assert.equal(await mobileTable.locator("thead th").count(), 9, "mobile ETF table should expose all six return horizons");
   const tableDimensions = await page.locator(".quote-table-wrap").evaluate(el => ({client:el.clientWidth,scroll:el.scrollWidth}));
   assert.ok(tableDimensions.scroll > tableDimensions.client, "ETF table should scroll horizontally inside its own container on mobile");
   assert.equal(await mobileTable.locator("tbody tr").first().locator("td").first().evaluate(el => getComputedStyle(el).position), "sticky", "ETF name column should remain fixed while scrolling");
-  const mobileCategory = page.locator("#etf-category");
-  const categoryOptions = await mobileCategory.locator("option").evaluateAll(nodes => nodes.map(n => n.value).filter(v => v !== "all"));
-  if (categoryOptions.length) {
-    await mobileCategory.selectOption(categoryOptions[0]);
-    assert.ok(await page.locator(".quote-table tbody tr").count() > 0, "mobile category filter should return rows");
-  }
-  await mobileCategory.selectOption("all");
   await page.locator(".quote-table th[data-sort='return_5d']").click();
-  assert.equal(await page.locator("#etf-sort").inputValue(), "return_5d", "mobile sortable header should update the selected metric");
-  const mobileSearch = page.locator("#etf-search");
-  await mobileSearch.fill(firstCode);
-  assert.equal(await page.locator(".quote-table tbody tr").count(), 1, "mobile ETF search should filter by code");
-  await mobileSearch.fill("");
+  const mobileSorted5d = manifest.etfs.slice().sort((a,b) => {
+    const av = Number(a.latest?.return_5d), bv = Number(b.latest?.return_5d);
+    return (Number.isFinite(bv) ? bv : -Infinity) - (Number.isFinite(av) ? av : -Infinity);
+  });
+  assert.ok((await page.locator(".quote-table tbody tr").first().locator("a").getAttribute("href")).includes(encodeURIComponent(mobileSorted5d[0].code)), "mobile table header should sort by 5-day return");
   await page.locator("#page-size").selectOption("100");
   await page.locator("#next").click();
   assert.match(await page.locator(".pagination").textContent(), /2 \/ /, "mobile pagination should advance to page two");
