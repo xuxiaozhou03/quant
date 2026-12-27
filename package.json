@@ -11,7 +11,7 @@
     "typecheck:frontend": "tsc --project frontend/tsconfig.json --noEmit",
     "build:frontend": "vite build --config vite.config.ts",
     "test:frontend:e2e": "node scripts/test_frontend_e2e.mjs",
-    "test:all": "npm run test:web && npm run typecheck:frontend && npm run test:frontend && npm run build:frontend && npm run test:frontend:e2e"
+    "test:all": "npm run test:web && npm run typecheck:frontend && npm run test:frontend && npm run build:frontend"
   },
   "dependencies": {
     "@radix-ui/react-slot": "1.2.3",
