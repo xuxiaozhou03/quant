@@ -190,8 +190,8 @@ import { cls, date, esc, fmt, integer, money, number, p, pct, rows } from "./cor
 
   async function renderBacktests() {
     const runs=manifest.backtests.slice().sort((a,b)=>String(b.end_date).localeCompare(String(a.end_date)));
-    const scenarios = rows(await get("portfolio/scenarios.json"));
-    const periods = rows(await get("portfolio/periods.json"));
+    const scenarios = rows(await get(manifest.datasets.portfolio_scenarios));
+    const periods = manifest.datasets.portfolio_periods ? rows(await get(manifest.datasets.portfolio_periods)) : [];
     const portfolio=scenarios.map(x=>'<tr><td>'+esc(x.scenario_id)+'</td><td>'+esc(x.weighting)+'</td><td>'+esc(x.cost_profile||"base")+'</td><td>'+pct(x.volatility_target_annualized)+'</td><td>'+pct(x.total_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+fmt(x.sharpe,3)+'</td></tr>').join("");
     const oos=periods.filter(x=>x.period==="out_of_sample").map(x=>'<tr><td>'+esc(x.scenario_id)+'</td><td>'+pct(x.total_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+fmt(x.sharpe,3)+'</td><td>'+pct(x.benchmark_total_return)+'</td></tr>').join("");
     const compareBody=runs.map(x=>'<tr><td><a class="code-link" href="#/backtests/'+encodeURIComponent(x.run_id)+'">'+esc(x.run_id)+'</a></td><td>'+p(x.total_return)+'</td><td>'+pct(x.annualized_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+fmt(x.sharpe,3)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+pct(x.benchmark_total_return)+'</td><td>'+money(x.total_cost)+'</td></tr>').join("");
