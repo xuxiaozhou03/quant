@@ -23,6 +23,14 @@ const waitDetail = async () => {
   assert.ok(await page.locator("#detail-range").count(), `ETF detail should load successfully: ${error}`);
   await page.waitForSelector("#detail-price-chart svg");
 };
+const waitBacktestDetail = async () => {
+  await page.waitForFunction(() =>
+    document.querySelector(".page-actions .back-link") || document.querySelector(".error-state")
+  );
+  const error = await page.locator(".error-state").textContent().catch(() => "");
+  assert.ok(await page.locator(".page-actions .back-link").count(), `Backtest detail should load successfully: ${error}`);
+  await page.waitForSelector("#app svg");
+};
 
 try {
   const manifestResponse = await page.goto(base, { waitUntil: "networkidle" });
@@ -120,10 +128,10 @@ try {
   assert.ok(await firstRun.count(), "at least one backtest should be indexed");
   const runHref = await firstRun.getAttribute("href");
   await firstRun.click();
-  await waitDetail();
+  await waitBacktestDetail();
   assert.ok(await page.locator(".page-actions .back-link").isVisible(), "backtest detail should retain its return link");
   await page.reload({ waitUntil: "networkidle" });
-  await waitDetail();
+  await waitBacktestDetail();
   assert.equal(new URL(page.url()).hash, runHref, "deep-link refresh should preserve the backtest route");
   assert.ok(await page.locator("#app svg").count() >= 2, "backtest NAV and drawdown charts should render");
   assert.ok(await page.locator("#app table tbody tr").count() > 0, "backtest detail tables should render");
