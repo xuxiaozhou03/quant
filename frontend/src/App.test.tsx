@@ -37,6 +37,7 @@ describe("market overview", () => {
       return new Response(JSON.stringify(payload), { status: 200, headers: { "Content-Type": "application/json" } });
     });
     vi.stubGlobal("fetch", fetcher);
+    window.location.hash = "#/market";
     render(<App />);
     expect(await screen.findByText("上涨 ETF")).toBeInTheDocument();
     expect(await screen.findByText("沪深300ETF")).toBeInTheDocument();
@@ -48,6 +49,7 @@ describe("market overview", () => {
 
   it("shows a clear error when static data cannot be loaded", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    window.location.hash = "#/market";
     render(<App />);
     expect(await screen.findByRole("alert")).toHaveTextContent("静态数据请求失败");
     expect(screen.getByText("市场数据暂时无法加载")).toBeInTheDocument();

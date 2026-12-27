@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DailyPool from "./DailyPool";
 import EtfList from "./components/etf/EtfList";
 import MarketOverview from "./components/market/MarketOverview";
 
@@ -10,7 +11,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", update);
   }, []);
 
-  return hash.startsWith("#/etfs") || hash.startsWith("#/etf")
-    ? <EtfList />
-    : <MarketOverview />;
+  if (hash === "#/market") return <MarketOverview />;
+  if (hash === "#/etfs") return <EtfList />;
+  return <DailyPool />;
 }
