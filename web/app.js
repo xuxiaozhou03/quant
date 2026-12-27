@@ -1,3 +1,5 @@
+import { cls, date, esc, fmt, integer, money, number, p, pct, rows } from "./core.js";
+
 (() => {
   "use strict";
   const root = new URL("./data/", document.baseURI);
@@ -7,22 +9,20 @@
   let manifest, latestEtfs = [], market = [], marketLeaders = [], marketLeaderIndex = null, marketLeaderYear = "", indexValuations = [];
   let state = { q: "", sort: "return_20d", dir: -1, page: 1, size: 500, category: "all", metric: "return_20d", marketDate: "" };
   let analysisStart = "", analysisEnd = "";
-
-  const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const number = v => v == null || !Number.isFinite(Number(v)) ? null : Number(v);
-  const pct = v => number(v) == null ? "—" : (Number(v) * 100).toFixed(2) + "%";
-  const fmt = (v,d=2) => number(v) == null ? "—" : Number(v).toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
-  const integer = v => number(v) == null ? "—" : Math.round(Number(v)).toLocaleString("zh-CN");
-  const money = v => { const x=number(v); return x==null?"—":x>=1e8?(x/1e8).toFixed(2)+" 亿":x>=1e4?(x/1e4).toFixed(1)+" 万":fmt(x,0); };
-  const date = v => v ? String(v).slice(0,10) : "—";
-  const cls = v => number(v)==null?"neutral":Number(v)>0?"positive":Number(v)<0?"negative":"neutral";
-  const p = v => '<span class="'+cls(v)+'">'+pct(v)+'</span>';
-  const rows = o => (o.data||[]).map(a=>Object.fromEntries(o.fields.map((k,i)=>[k,a[i]])));
   async function get(path) {
-    if(cache.has(path)) return cache.get(path);
-    const response=await fetch(new URL(path,root),{cache:"force-cache"});
-    if(!response.ok) throw new Error("读取数据失败："+path+" ("+response.status+")");
-    const value=await response.json(); cache.set(path,value); return value;
+    if (cache.has(path)) return cache.get(path);
+    const request = (async () => {
+      const response = await fetch(new URL(path, root), { cache: "force-cache" });
+      if (!response.ok) throw new Error("读取数据失败：" + path + " (" + response.status + ")");
+      return response.json();
+    })();
+    cache.set(path, request);
+    try {
+      return await request;
+    } catch (error) {
+      cache.delete(path);
+      throw error;
+    }
   }
   function heading() {
     return "";
@@ -190,9 +190,8 @@
 
   async function renderBacktests() {
     const runs=manifest.backtests.slice().sort((a,b)=>String(b.end_date).localeCompare(String(a.end_date)));
-    let scenarios=[], periods=[];
-    try{scenarios=rows(await get("portfolio/scenarios.json"));}catch(e){}
-    try{periods=rows(await get("portfolio/periods.json"));}catch(e){}
+    const scenarios = rows(await get("portfolio/scenarios.json"));
+    const periods = rows(await get("portfolio/periods.json"));
     const portfolio=scenarios.map(x=>'<tr><td>'+esc(x.scenario_id)+'</td><td>'+esc(x.weighting)+'</td><td>'+esc(x.cost_profile||"base")+'</td><td>'+pct(x.volatility_target_annualized)+'</td><td>'+pct(x.total_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+fmt(x.sharpe,3)+'</td></tr>').join("");
     const oos=periods.filter(x=>x.period==="out_of_sample").map(x=>'<tr><td>'+esc(x.scenario_id)+'</td><td>'+pct(x.total_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+fmt(x.sharpe,3)+'</td><td>'+pct(x.benchmark_total_return)+'</td></tr>').join("");
     const compareBody=runs.map(x=>'<tr><td><a class="code-link" href="#/backtests/'+encodeURIComponent(x.run_id)+'">'+esc(x.run_id)+'</a></td><td>'+p(x.total_return)+'</td><td>'+pct(x.annualized_return)+'</td><td>'+pct(x.annualized_volatility)+'</td><td>'+fmt(x.sharpe,3)+'</td><td>'+pct(x.max_drawdown)+'</td><td>'+pct(x.benchmark_total_return)+'</td><td>'+money(x.total_cost)+'</td></tr>').join("");
@@ -269,6 +268,24 @@
       $("#data-status-text").textContent="数据加载失败";
     }
   }
-  window.addEventListener("hashchange",render);
-  render();
+  // Serialize route renders: hash changes during an async load are queued,
+  // so an older route cannot finish after and overwrite the newer route.
+  let rendering = false;
+  let renderAgain = false;
+  async function scheduleRender() {
+    if (rendering) {
+      renderAgain = true;
+      return;
+    }
+    rendering = true;
+    do {
+      renderAgain = false;
+      const requestedRoute = location.hash;
+      await render();
+      if (location.hash !== requestedRoute) renderAgain = true;
+    } while (renderAgain);
+    rendering = false;
+  }
+  window.addEventListener("hashchange", scheduleRender);
+  scheduleRender();
 })();
