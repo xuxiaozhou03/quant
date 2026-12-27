@@ -133,7 +133,7 @@ export default function EtfList() {
               {result.items.map((item) => (
                 <tr key={item.code} className="group">
                   <th scope="row" className="sticky left-0 z-[1] border-b border-r border-border/70 bg-background px-3 py-3 text-left group-hover:bg-muted/60">
-                    <div className="max-w-[150px] truncate text-[13px] font-medium">{item.name}</div>
+                    <a href={"#/etfs/" + encodeURIComponent(item.code)} className="block max-w-[150px] truncate text-[13px] font-medium hover:underline">{item.name}</a>
                     <div className="mt-0.5 flex max-w-[150px] items-center gap-1 truncate text-[10px] text-muted-foreground"><span>{item.code}</span>{item.category_name ? <><span>·</span><span className="truncate">{item.category_name}</span></> : null}</div>
                   </th>
                   <td className="border-b border-border/70 px-3 py-3 text-right text-xs tabular-nums">{formatMoney(item.scale)}</td>
