@@ -24,8 +24,8 @@
     if(!response.ok) throw new Error("读取数据失败："+path+" ("+response.status+")");
     const value=await response.json(); cache.set(path,value); return value;
   }
-  function heading(title,sub,meta) {
-    return '<div class="page-heading"><div><div class="eyebrow">QUANT RESEARCH / ETF</div><h1>'+esc(title)+'</h1><div class="page-subtitle">'+esc(sub)+'</div></div><div class="heading-meta">'+(meta||"")+'</div></div>';
+  function heading() {
+    return "";
   }
   function kpi(label,value,foot,type) {
     return '<section class="card kpi"><div class="kpi-label">'+esc(label)+'</div><div class="kpi-value '+(type||"")+'">'+value+'</div><div class="kpi-foot">'+esc(foot||"")+'</div></section>';
@@ -142,7 +142,7 @@
     const val=Object.keys(valuations).map(k=>{const a=valuations[k],z=a[a.length-1];return '<div class="state-item"><span>'+k+' 估值</span><strong>'+(z?fmt(z.value,3):"—")+'</strong><small>历史分位 '+(z?pct(z.historical_percentile/100):"—")+'</small></div>';}).join("");
     const fields=[["1 日收益","return_1d"],["5 日收益","return_5d"],["20 日收益","return_20d"],["60 日收益","return_60d"],["120 日收益","return_120d"],["250 日收益","return_250d"],["20 日波动","volatility_20d"],["60 日波动","volatility_60d"],["250 日波动","volatility_250d"],["20 日最大回撤","max_drawdown_20d"],["60 日最大回撤","max_drawdown_60d"],["250 日最大回撤","max_drawdown_250d"],["20 日成交额均值","amount_ma_20d"],["PE 历史分位","pe_percentile"],["PB 历史分位","pb_percentile"],["PS 历史分位","ps_percentile"]];
     const metrics=fields.map(a=>metric(a[0],a[1].includes("amount")?money(latest[a[1]]):a[1].includes("percentile")?pct(number(latest[a[1]])==null?null:latest[a[1]]/100):pct(latest[a[1]]))).join("");
-    app.innerHTML=heading(item.name||code,code+" · "+(item.index_name||"指数未标注")+" · "+(item.index_code||""),'<a class="back-link" href="#/etfs">← 返回 ETF 列表</a><br>数据日期 '+date(latest.feature_date))+
+    app.innerHTML='<div class="page-actions"><a class="back-link" href="#/etfs">← 返回 ETF 列表</a></div>'+heading()+
       '<div class="grid kpi-grid">'+kpi("20D 收益",pct(latest.return_20d),"全市场排名 "+integer(latest.return_20d_rank),cls(latest.return_20d))+kpi("60D 收益",pct(latest.return_60d),"全市场排名 "+integer(latest.return_60d_rank),cls(latest.return_60d))+kpi("20D 波动",pct(latest.volatility_20d),"60D 波动 "+pct(latest.volatility_60d))+kpi("规模",money(item.scale),"20D 日均成交额 "+money(latest.amount_ma_20d))+'</div>'+
       '<section class="card section-card"><div class="section-head"><div class="section-title">历史区间</div><select id="detail-range" class="select-input"><option value="60">最近 60 日</option><option value="120">最近 120 日</option><option value="250" selected>最近 250 日</option><option value="500">最近 500 日</option><option value="1000">最近 1000 日</option><option value="all">全部历史</option></select></div><div class="subtext">详情文件按 ETF 按需加载；区间切换只更新本地已加载序列。</div></section>'+
       '<div class="grid two-col" style="margin-top:15px"><section class="card section-card"><div class="section-head"><div class="section-title">前复权收盘价</div><span class="section-note">价格序列</span></div><div id="detail-price-chart"></div></section>'+
@@ -190,9 +190,9 @@
       ["市场状态条件","在不同市场广度、波动状态下比较信号表现。","条件统计"]
     ];
     app.innerHTML=heading("研究","独立研究市场现象与统计规律，不要求形成可交易策略。","研究方向<br><strong>"+ideas.length+" 个</strong>")+
-      '<div class="notice">研究模块当前先提供研究方向入口。研究结果需要明确样本区间、触发条件、前瞻窗口、样本数和数据限制；不会把探索性统计包装成策略收益。</div>'+
       '<div class="grid two-col">'+ideas.map((x,i)=>'<section class="card run-card"><h3>'+esc(x[0])+'</h3><div class="run-meta">'+esc(x[1])+'</div><div class="tag-row" style="margin-top:12px"><span class="pill">'+esc(x[2])+'</span><span class="pill">待配置实验</span></div></section>').join("")+'</div>'+
-      '<section class="card section-card" style="margin-top:12px"><div class="section-title">研究与回测相互独立</div><p class="page-subtitle">研究用于验证现象；回测用于执行明确的策略规则。研究结论可以转化为策略，也可以仅作为市场认知，不强制关联回测。</p><a class="btn" href="#/backtests">进入回测 →</a></section>';
+      '<section class="card section-card" style="margin-top:12px"><div class="section-title">研究与回测相互独立</div><p class="page-subtitle">研究用于验证现象；回测用于执行明确的策略规则。研究结论可以转化为策略，也可以仅作为市场认知，不强制关联回测。</p><a class="btn" href="#/backtests">进入回测 →</a></section>'+
+      '<div class="notice">研究结果需明确样本区间、触发条件、前瞻窗口、样本数和数据限制；探索性统计不等同于策略收益。</div>';
   }
 
   async function renderBacktests() {
@@ -235,7 +235,7 @@
       ["单次调仓换手上限",pct(strategy.max_turnover_per_rebalance)],["单边佣金",pct(costs.commission_rate_per_side)],
       ["单边滑点",pct(costs.slippage_rate_per_side)],["最大组合敞口",pct(controls.max_gross_exposure)]
     ].map(x=>metric(x[0],esc(x[1]))).join("");
-    app.innerHTML=heading(summary.strategy_name||id,id+" · "+date(summary.start_date)+" 至 "+date(summary.end_date),'<a class="back-link" href="#/backtests">← 返回回测列表</a>')+
+    app.innerHTML='<div class="page-actions"><a class="back-link" href="#/backtests">← 返回回测列表</a></div>'+heading()+
       '<div class="grid kpi-grid">'+kpi("累计收益",pct(summary.total_return),"复利净值",cls(summary.total_return))+kpi("年化收益",pct(summary.annualized_return),"")+kpi("Sharpe",fmt(summary.sharpe,3),"风险调整收益")+kpi("最大回撤",pct(summary.max_drawdown),"峰值到谷值","negative")+'</div>'+
       '<div class="grid two-col"><section class="card section-card"><div class="section-head"><div class="section-title">策略净值</div><span class="section-note">基准 '+pct(summary.benchmark_total_return)+'</span></div>'+chart(daily.map(x=>x.nav),labels)+'</section><section class="card section-card"><div class="section-head"><div class="section-title">回撤曲线</div><span class="section-note">最大回撤 '+pct(summary.max_drawdown)+'</span></div>'+chart(daily.map(x=>x.drawdown),labels,"#c45b58",pct)+'</section></div>'+
       '<section class="card section-card" style="margin-top:15px"><div class="section-head"><div class="section-title">策略参数与成本假设</div></div><div class="metric-list">'+assumptions+'</div></section>'+
