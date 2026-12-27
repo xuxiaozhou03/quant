@@ -52,7 +52,7 @@ describe("createStaticDataClient", () => {
 
     const invalidJson = createStaticDataClient({
       baseUrl: "/data",
-      fetcher: vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => { throw new Error("bad json"); } } as Response),
+      fetcher: vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => { throw new Error("bad json"); } } as unknown as Response),
     });
     await expect(invalidJson.get("broken.json", schema)).rejects.toThrow("不是有效 JSON");
 
