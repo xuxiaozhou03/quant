@@ -5,10 +5,13 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "frontend/**"
+      - "vite.config.ts"
       - "scripts/build_web_data.py"
       - "scripts/validate_web_data.py"
       - "scripts/test_web_smoke.mjs"
       - "scripts/test_web_live.mjs"
+      - "scripts/test_frontend_e2e.mjs"
       - "tests/web/**"
       - "package.json"
       - "data/etf/**"
@@ -70,12 +73,26 @@ jobs:
         run: python scripts/validate_web_data.py
       - name: Install Web test dependencies
         run: npm install --no-audit --no-fund
-      - name: Validate front-end modules
+      - name: Validate legacy Web modules
         run: npm run check:web
-      - name: Run Web unit tests
+      - name: Run legacy Web unit tests
         run: npm run test:web:unit
+      - name: Type-check React frontend
+        run: npm run typecheck:frontend
+      - name: Run React unit and component tests with coverage
+        run: npm run test:frontend
+      - name: Build React frontend migration entry
+        run: npm run build:frontend
       - name: Install browser smoke-test runtime
         run: npx playwright install --with-deps chromium
+      - name: Run React frontend browser regression
+        run: |
+          npm run dev:frontend -- --host 127.0.0.1 --port 5174 > /tmp/quant-react-vite.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:5174/quant/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/test_frontend_e2e.mjs
       - name: Run local static-site browser smoke tests
         run: |
           python -m http.server 4173 --directory web > /tmp/quant-pages-http.log 2>&1 &

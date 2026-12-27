@@ -3,11 +3,41 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:web:unit": "node --test tests/web/*.test.mjs",
     "check:web": "node --check web/app.js && node --check web/core.js",
-    "test:web": "npm run check:web && npm run test:web:unit"
+    "test:web:unit": "node --test tests/web/*.test.mjs",
+    "test:web": "npm run check:web && npm run test:web:unit",
+    "dev:frontend": "vite --config vite.config.ts",
+    "test:frontend": "vitest run --coverage --config vite.config.ts",
+    "typecheck:frontend": "tsc --project frontend/tsconfig.json --noEmit",
+    "build:frontend": "vite build --config vite.config.ts",
+    "test:frontend:e2e": "node scripts/test_frontend_e2e.mjs",
+    "test:all": "npm run test:web && npm run typecheck:frontend && npm run test:frontend && npm run build:frontend"
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "1.2.3",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "0.468.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "tailwind-merge": "3.3.1",
+    "zod": "4.1.11"
   },
   "devDependencies": {
-    "playwright": "1.56.1"
+    "@tailwindcss/vite": "4.1.13",
+    "@testing-library/jest-dom": "6.8.0",
+    "@testing-library/react": "16.3.0",
+    "@testing-library/user-event": "14.6.1",
+    "@types/node": "22.18.6",
+    "@types/react": "19.1.16",
+    "@types/react-dom": "19.1.9",
+    "@vitejs/plugin-react": "5.0.4",
+    "@vitest/coverage-v8": "3.2.4",
+    "jsdom": "26.1.0",
+    "playwright": "1.56.1",
+    "tailwindcss": "4.1.13",
+    "typescript": "5.9.3",
+    "vite": "7.1.7",
+    "vitest": "3.2.4"
   }
 }
