@@ -292,3 +292,18 @@ td { padding:10px 7px; }
   #app.etf-fullscreen .pagination-controls { gap: 5px; }
   #app.etf-fullscreen .pagination-controls .btn { padding: 7px 8px; }
 }
+
+
+#app.etf-fullscreen .quote-table th[data-sort]::after {
+  content: " ↕";
+  color: #aab5bf;
+  font-size: 9px;
+}
+#app.etf-fullscreen .quote-table th[data-sort][aria-sort="descending"]::after {
+  content: " ↓";
+  color: var(--teal);
+}
+#app.etf-fullscreen .quote-table th[data-sort][aria-sort="ascending"]::after {
+  content: " ↑";
+  color: var(--teal);
+}
