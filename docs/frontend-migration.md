@@ -32,6 +32,8 @@
 - Playwright 验证关键用户旅程、移动端布局和页面错误。
 - Vite 生产构建必须成功。
 - 线上 Pages 部署后执行真实访问验收。
+- 使用构建生成的真实 manifest 和 ETF latest 数据执行 Zod 集成契约校验，防止只测手写 fixture。
+- 新 React 入口独立运行桌面/移动端 Playwright 回归，旧版 Pages 仍执行原有浏览器测试。
 
 ## 分阶段路线
 
