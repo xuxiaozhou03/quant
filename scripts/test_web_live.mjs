@@ -18,6 +18,8 @@ try {
   let loaded = false;
   let lastError = "";
   for (let attempt = 0; attempt < 6 && !loaded; attempt += 1) {
+    pageErrors.length = 0;
+    failedRequests.length = 0;
     try {
       const response = await page.goto(base, { waitUntil: "networkidle", timeout: 30000 });
       assert.equal(response?.status(), 200, "published homepage must return HTTP 200");
