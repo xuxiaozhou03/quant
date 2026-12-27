@@ -9,7 +9,7 @@ describe("ManifestSchema", () => {
       { code: "510300.SH", name: "沪深300ETF" },
       { code: "510500.SH", name: "中证500ETF" },
     ],
-    datasets: { etf_latest: "analysis/etf/latest.json" },
+    datasets: { etf_latest: "analysis/etf/latest.json", optional: null },
   };
 
   it("accepts a valid manifest and preserves forward-compatible fields", () => {
@@ -17,11 +17,18 @@ describe("ManifestSchema", () => {
     expect(parsed.etfs).toHaveLength(2);
   });
 
-  it("rejects malformed dates and negative counts", () => {
+  it("rejects malformed and impossible calendar dates", () => {
     expect(ManifestSchema.safeParse({
       ...validManifest,
       latest_feature_date: "2026/12/25",
     }).success).toBe(false);
+    expect(ManifestSchema.safeParse({
+      ...validManifest,
+      latest_feature_date: "2026-02-30",
+    }).success).toBe(false);
+  });
+
+  it("rejects negative counts", () => {
     expect(ManifestSchema.safeParse({
       ...validManifest,
       universe: { etf_count: -1 },
@@ -48,7 +55,8 @@ describe("ManifestSchema", () => {
   });
 
   it("allows manifests without the optional ETF detail list", () => {
-    const { etfs: _etfs, ...summary } = validManifest;
+    const summary = { ...validManifest };
+    delete (summary as { etfs?: typeof validManifest.etfs }).etfs;
     expect(ManifestSchema.safeParse(summary).success).toBe(true);
   });
 });

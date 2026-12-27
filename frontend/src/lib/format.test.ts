@@ -6,6 +6,7 @@ describe("toFiniteNumber", () => {
     [null, null],
     [undefined, null],
     ["", null],
+    ["   ", null],
     ["not-a-number", null],
     [Number.NaN, null],
     [Number.POSITIVE_INFINITY, null],

@@ -1,12 +1,20 @@
 import { z } from "zod";
 
-const DateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须为 YYYY-MM-DD");
+const DateStringSchema = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须为 YYYY-MM-DD")
+  .refine((value) => {
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year
+      && date.getUTCMonth() === month - 1
+      && date.getUTCDate() === day;
+  }, "日期不是有效的日历日期");
 
 export const EtfManifestItemSchema = z.object({
   code: z.string().min(1),
   name: z.string().min(1),
   category_name: z.string().optional(),
-  latest: z.record(z.string(), z.unknown()).optional(),
+  latest: z.record(z.string(), z.unknown()).nullable().optional(),
 }).passthrough();
 
 export const ManifestSchema = z.object({
@@ -15,7 +23,7 @@ export const ManifestSchema = z.object({
     etf_count: z.number().int().nonnegative(),
   }).passthrough(),
   etfs: z.array(EtfManifestItemSchema).optional(),
-  datasets: z.record(z.string(), z.string()).optional(),
+  datasets: z.record(z.string(), z.string().nullable()).optional(),
 }).passthrough().superRefine((manifest, context) => {
   if (!manifest.etfs) return;
   const seen = new Set<string>();
