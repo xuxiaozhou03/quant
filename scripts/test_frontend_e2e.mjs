@@ -11,7 +11,7 @@ const fixtures = {
     latest_feature_date: "2026-12-25",
     universe: { etf_count: 2 },
     etfs: [
-      { code: "510300.SH", name: "沪深300ETF", category_id: "broad", category_name: "沪深300", category_parent_name: "宽基指数", scale: 100 },
+      { code: "510300.SH", name: "沪深300ETF", category_id: "broad", category_name: "沪深300", category_parent_name: "宽基指数", scale: 100, kline_path: "klines/510300.SH.json" },
       { code: "159915.SZ", name: "创业板ETF", category_id: "broad", category_name: "创业板", category_parent_name: "宽基指数", scale: 80 },
     ],
     datasets: { market_daily: "analysis/market/daily.json", market_leaders_index: "market/daily_leaders/index.json", etf_latest: "analysis/etf/latest.json" },
@@ -62,6 +62,13 @@ try {
 
   const response = await desktop.goto(base, { waitUntil: "networkidle" });
   assert.equal(response?.status(), 200, "React migration entry must return HTTP 200");
+  await desktop.getByText("当天入选 ETF 池").waitFor();
+  await desktop.getByRole("button", { name: /继续选/ }).click();
+  await desktop.getByRole("img", { name: "日 K K线与布林带" }).waitFor();
+  await desktop.getByRole("img", { name: "周 K K线与布林带" }).waitFor();
+  await desktop.getByRole("img", { name: "月 K K线与布林带" }).waitFor();
+  await desktop.getByRole("button", { name: "返回首页" }).click();
+  await desktop.goto(`${base}#/market`, { waitUntil: "networkidle" });
   await desktop.getByText("市场宽度").waitFor();
   await desktop.getByLabel("交易日期").waitFor();
   await desktop.getByText("沪深300ETF").waitFor();
@@ -78,6 +85,12 @@ try {
     if (response.status() >= 400) failedRequests.push({ status: response.status(), url: response.url() });
   });
   await mobile.goto(base, { waitUntil: "networkidle" });
+  await mobile.getByText("当天入选 ETF 池").waitFor();
+  await mobile.getByRole("button", { name: /继续选/ }).click();
+  await mobile.getByRole("img", { name: "日 K K线与布林带" }).waitFor();
+  await mobile.getByRole("img", { name: "周 K K线与布林带" }).waitFor();
+  await mobile.getByRole("img", { name: "月 K K线与布林带" }).waitFor();
+  await mobile.goto(`${base}#/market`, { waitUntil: "networkidle" });
   await mobile.getByText("市场宽度").waitFor();
   assert.equal(await mobile.getByRole("navigation", { name: "移动端底部导航" }).isVisible(), true,
     "mobile bottom navigation must be visible on mobile");
