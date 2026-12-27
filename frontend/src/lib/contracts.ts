@@ -3,7 +3,8 @@ import { z } from "zod";
 const DateStringSchema = z.string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "日期必须为 YYYY-MM-DD")
   .refine((value) => {
-    const [year, month, day] = value.split("-").map(Number);
+    const [year = 0, month = 0, day = 0] = value.split("-").map(Number);
+    if (year === 0 || month === 0 || day === 0) return false;
     const date = new Date(Date.UTC(year, month - 1, day));
     return date.getUTCFullYear() === year
       && date.getUTCMonth() === month - 1
