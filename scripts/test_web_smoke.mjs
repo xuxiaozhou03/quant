@@ -16,7 +16,11 @@ page.on("response", response => {
 const waitMarket = async () => page.waitForSelector(".market-date-bar");
 const waitContent = async selector => page.waitForSelector(selector);
 const waitDetail = async () => {
-  await page.waitForSelector("#detail-range");
+  await page.waitForFunction(() =>
+    document.querySelector("#detail-range") || document.querySelector(".error-state")
+  );
+  const error = await page.locator(".error-state").textContent().catch(() => "");
+  assert.ok(await page.locator("#detail-range").count(), `ETF detail should load successfully: ${error}`);
   await page.waitForSelector("#detail-price-chart svg");
 };
 
