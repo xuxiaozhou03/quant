@@ -253,7 +253,7 @@ export default function MarketOverview() {
       </div>
 
       <nav aria-label="移动端底部导航" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-border bg-background/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 backdrop-blur sm:hidden">
-        {navigation.map(({ label, icon: Icon, active }) => <div key={label} aria-current={active ? "page" : undefined} className={active ? "flex flex-col items-center gap-1 py-1 text-xs font-medium text-primary" : "flex flex-col items-center gap-1 py-1 text-xs text-muted-foreground"}><Icon aria-hidden="true" className="size-5" />{label}</div>)}
+        {navigation.map(({ label, icon: Icon, active }) => <a key={label} href={label === "市场" ? "#/" : label === "ETF" ? "#/etfs" : label === "研究" ? "#/research" : "#/backtests"} aria-current={active ? "page" : undefined} className={active ? "flex flex-col items-center gap-1 py-1 text-xs font-medium text-primary" : "flex flex-col items-center gap-1 py-1 text-xs text-muted-foreground"}><Icon aria-hidden="true" className="size-5" />{label}</a>)}
       </nav>
     </main>
   );

@@ -24,6 +24,7 @@ const leaders = {
 afterEach(() => {
   staticDataClient.clear();
   vi.unstubAllGlobals();
+  window.location.hash = "";
 });
 
 describe("market overview", () => {
@@ -51,4 +52,27 @@ describe("market overview", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("静态数据请求失败");
     expect(screen.getByText("市场数据暂时无法加载")).toBeInTheDocument();
   });
+  it("renders the ETF page for the legacy #/etfs route", async () => {
+    const etfManifest = {
+      latest_feature_date: "2026-12-25",
+      universe: { etf_count: 1 },
+      etfs: [{ code: "510300.SH", name: "测试ETF", category_id: "broad", category_name: "沪深300", category_parent_name: "宽基指数", scale: 100 }],
+      datasets: { etf_latest: "analysis/etf/latest.json" },
+    };
+    const etfLatest = {
+      schema_version: 1, dataset: "etf_latest", feature_date: "2026-12-25",
+      universe: { etf_count: 1, membership_mode: "current_filtered_universe_not_point_in_time" },
+      fields: ["code", "return_1d", "return_5d", "return_20d", "return_60d", "return_120d", "return_250d"],
+      data: [["510300.SH", 0.01, 0.02, 0.03, 0.04, null, null]],
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => new Response(
+      JSON.stringify(String(input).endsWith("/manifest.json") ? etfManifest : etfLatest),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )));
+    window.location.hash = "#/etfs";
+    render(<App />);
+    expect(await screen.findByText("测试ETF")).toBeInTheDocument();
+    expect(screen.getByText("特征日期 2026-12-25 · 全市场样本排名")).toBeInTheDocument();
+  });
+
 });
