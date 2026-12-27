@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { getStaticJson } from "../../lib/data-client";
 import { ManifestSchema } from "../../lib/contracts";
 import { columnarToRows, type DataRow } from "../../lib/market";
-import { formatNumber, formatPercent } from "../../lib/format";
+import { formatPercent } from "../../lib/format";
 import {
   MarketDailySchema,
   MarketLeadersIndexSchema,
@@ -157,15 +157,16 @@ export default function MarketOverview() {
   useEffect(() => {
     if (!selectedDate) return;
     const path = leadersIndex[selectedDate.slice(0, 4)];
-    if (!path) {
+    if (typeof path !== "string" || path.length === 0) {
       setSnapshot(null);
       return;
     }
+    const yearPath: string = path;
     let cancelled = false;
     async function loadLeaders() {
       try {
         setLeadersLoading(true);
-        const year = await getStaticJson(path, MarketLeadersYearSchema);
+        const year = await getStaticJson(yearPath, MarketLeadersYearSchema);
         const found = year.dates.find((item) => item.date === selectedDate);
         if (!cancelled) setSnapshot(found ?? null);
       } catch {
@@ -186,7 +187,6 @@ export default function MarketOverview() {
   const decliners = numeric(current?.return_1d_decliners);
   const unchanged = numeric(current?.return_1d_unchanged);
   const valid = numeric(current?.return_1d_count);
-  const advancingRatio = numeric(current?.return_1d_advancing_ratio);
   const stateLabel = String(current?.market_state ?? "insufficient");
   const stateText: Record<string, string> = {
     strong_normal_risk: "偏强 · 常态风险",
