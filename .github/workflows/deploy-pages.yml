@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "frontend/**"
+      - "vite.config.ts"
       - "scripts/build_web_data.py"
       - "scripts/validate_web_data.py"
       - "scripts/test_web_smoke.mjs"
@@ -70,10 +72,16 @@ jobs:
         run: python scripts/validate_web_data.py
       - name: Install Web test dependencies
         run: npm install --no-audit --no-fund
-      - name: Validate front-end modules
+      - name: Validate legacy Web modules
         run: npm run check:web
-      - name: Run Web unit tests
+      - name: Run legacy Web unit tests
         run: npm run test:web:unit
+      - name: Type-check React frontend
+        run: npm run typecheck:frontend
+      - name: Run React unit and component tests with coverage
+        run: npm run test:frontend
+      - name: Build React frontend migration entry
+        run: npm run build:frontend
       - name: Install browser smoke-test runtime
         run: npx playwright install --with-deps chromium
       - name: Run local static-site browser smoke tests
