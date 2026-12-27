@@ -16,6 +16,10 @@ const fixtures = {
     ],
     datasets: { market_daily: "analysis/market/daily.json", market_leaders_index: "market/daily_leaders/index.json", etf_latest: "analysis/etf/latest.json" },
   },
+  "klines/510300.SH.json": {
+    fields: ["date", "open", "high", "low", "close", "volume"],
+    data: Array.from({ length: 30 }, (_, index) => ["2026-11-" + String(index + 1).padStart(2, "0"), 4 + index * 0.01, 4.05 + index * 0.01, 3.98 + index * 0.01, 4.02 + index * 0.01, 1000 + index * 10]),
+  },
   "analysis/etf/latest.json": {
     schema_version: 1,
     dataset: "etf_latest",
