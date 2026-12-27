@@ -106,25 +106,18 @@
   }
 
   function renderEtfs() {
-    const q=state.q.trim().toLowerCase();
-    const categories=[...new Map(manifest.etfs.map(x=>{const key=(x.category_id||"other")+"::"+(x.category_name||"其他");return [key,{key,label:(x.category_parent_name||"其他")+" · "+(x.category_name||"其他")}]})).values()].sort((a,b)=>a.label.localeCompare(b.label,"zh-CN"));
-    let items=manifest.etfs.filter(x=>(state.category==="all"||((x.category_id||"other")+"::"+(x.category_name||"其他"))===state.category)&&[x.code,x.name,x.index_name,x.index_code,x.category_name].join(" ").toLowerCase().includes(q));
+
+    let items=manifest.etfs.slice();
     items.sort((a,b)=>{const av=state.sort==="scale"?number(a.scale):number(a.latest&&a.latest[state.sort]),bv=state.sort==="scale"?number(b.scale):number(b.latest&&b.latest[state.sort]);if(av===null)return 1;if(bv===null)return -1;return (av-bv)*state.dir;});
     const pages=Math.max(1,Math.ceil(items.length/state.size));state.page=Math.min(state.page,pages);
     const start=(state.page-1)*state.size, page=items.slice(start,start+state.size);
     const columns=[["return_1d","今日"],["return_5d","5日"],["return_20d","20日"],["return_60d","60日"],["return_120d","120日"],["return_250d","250日"]];
     const body=page.map(x=>{const r=x.latest||{};return '<tr><td class="name-cell"><a class="code-link" href="#/etfs/'+encodeURIComponent(x.code)+'">'+esc(x.name)+'</a><div class="subtext">'+esc(x.code)+' · '+esc(x.category_name||"其他")+'</div></td><td>'+fmt(x.latest_price,3)+'</td>'+columns.map(([key])=>'<td>'+p(r[key])+'</td>').join("")+'<td>'+money(r.amount_ma_20d)+'</td></tr>';}).join("");
-    app.innerHTML=heading("ETF 行情","最新交易日行情与阶段收益。单行展示，支持细分类筛选和多指标排序。","样本 "+integer(manifest.universe.etf_count)+" 只<br>"+date(manifest.latest_feature_date))+
-      '<section class="card section-card etf-toolbar"><input id="etf-search" class="search-input" type="search" placeholder="搜索 ETF 名称、代码、指数…" value="'+esc(state.q)+'"><div class="filter-row"><select id="etf-category" class="select-input"><option value="all">全部分类</option>'+categories.map(x=>'<option value="'+esc(x.key)+'" '+(state.category===x.key?"selected":"")+'>'+esc(x.label)+'</option>').join("")+'</select><select id="etf-sort" class="select-input"><option value="return_1d">今日涨跌幅</option><option value="return_5d">5日收益</option><option value="return_20d">20日收益</option><option value="return_60d">60日收益</option><option value="return_120d">120日收益</option><option value="return_250d">250日收益</option><option value="amount_ma_20d">20日均成交额</option><option value="volatility_20d">20日波动</option><option value="max_drawdown_60d">60日最大回撤</option><option value="scale">基金规模</option></select><button class="btn" id="sort-dir">'+(state.dir<0?"降序 ↓":"升序 ↑")+'</button><select id="page-size" class="select-input"><option value="100">100条</option><option value="200">200条</option><option value="500">500条</option></select></div>'+
+    app.innerHTML='<div class="etf-page">'+
       '<div class="table-caption"><span>'+integer(items.length)+' 只 ETF</span><span>最新交易日 '+date(manifest.latest_feature_date)+'</span></div>'+
-      '<div class="table-wrap quote-table-wrap"><table class="quote-table"><thead><tr><th>ETF</th><th>最新价</th>'+columns.map(([key,label])=>'<th data-sort="'+key+'">'+label+'</th>').join("")+'<th data-sort="amount_ma_20d">20日均成交额</th></tr></thead><tbody>'+(body||'<tr><td colspan="9" class="empty-state">没有符合条件的 ETF</td></tr>')+'</tbody></table></div>'+
-      '<div class="pagination"><span>'+(items.length?start+1:0)+'–'+Math.min(start+state.size,items.length)+' / '+integer(items.length)+'</span><div class="pagination-controls"><button class="btn" id="prev" '+(state.page<=1?"disabled":"")+'>上一页</button><span class="btn">'+state.page+' / '+pages+'</span><button class="btn" id="next" '+(state.page>=pages?"disabled":"")+'>下一页</button></div></div></section>'+
-      '<div class="notice">阶段收益按交易日计算；缺失值不参与排序。规模为当前可用快照，不代表历史规模。</div>';
-    $("#etf-search").addEventListener("input",e=>{state.q=e.target.value;state.page=1;renderEtfs();const el=$("#etf-search");el.focus();el.setSelectionRange(el.value.length,el.value.length);});
-    $("#etf-category").addEventListener("change",e=>{state.category=e.target.value;state.page=1;renderEtfs();});
-    $("#etf-sort").value=state.sort;
-    $("#etf-sort").addEventListener("change",e=>{state.sort=e.target.value;state.page=1;renderEtfs();});
-    $("#sort-dir").addEventListener("click",()=>{state.dir*=-1;renderEtfs();});
+      '<div class="table-wrap quote-table-wrap"><table class="quote-table"><thead><tr><th>ETF</th><th>最新价</th>'+columns.map(([key,label])=>'<th data-sort="'+key+'">'+label+'</th>').join("")+'<th data-sort="amount_ma_20d">20日均成交额</th></tr></thead><tbody>'+(body||'<tr><td colspan="9" class="empty-state">暂无 ETF 数据</td></tr>')+'</tbody></table></div>'+
+      '<div class="pagination"><span>'+(items.length?start+1:0)+'–'+Math.min(start+state.size,items.length)+' / '+integer(items.length)+'</span><div class="pagination-controls"><label class="page-size-label">每页 <select id="page-size" class="select-input"><option value="100">100</option><option value="200">200</option><option value="500">500</option></select></label><button class="btn" id="prev" '+(state.page<=1?"disabled":"")+'>上一页</button><span class="page-indicator">'+state.page+' / '+pages+'</span><button class="btn" id="next" '+(state.page>=pages?"disabled":"")+'>下一页</button></div></div>'+
+      '</div>';
     $("#page-size").value=String(state.size);
     $("#page-size").addEventListener("change",e=>{state.size=Number(e.target.value);state.page=1;renderEtfs();});
     document.querySelectorAll(".quote-table th[data-sort]").forEach(th=>th.addEventListener("click",()=>{const key=th.dataset.sort;if(state.sort===key)state.dir*=-1;else{state.sort=key;state.dir=-1;}renderEtfs();}));
