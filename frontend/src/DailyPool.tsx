@@ -144,13 +144,13 @@ export default function DailyPool() {
   const detail = items.find((item) => item.code === routeCode);
   const selectionMode = hash === "#/select" || hash.startsWith("#/select/");
   const chartItem = selectionMode ? current : detail;
-  const chartPath = chartItem?.kline_path ?? chartItem?.feature_path;
+  const chartPath = chartItem?.kline_path;
   const [chartData, setChartData] = useState<Bar[]>([]);
   const [chartLoading, setChartLoading] = useState(false);
   useEffect(() => {
     let active = true;
     setChartData([]);
-    if (!chartItem || !chartPath) return;
+    if (!chartItem || !chartPath) { setChartLoading(false); return; }
     setChartLoading(true);
     getStaticJson(chartPath, ColumnarDatasetSchema).then((dataset) => {
       if (active) setChartData(toBars(dataset));
