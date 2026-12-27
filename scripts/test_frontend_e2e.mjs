@@ -6,8 +6,43 @@ const browser = await chromium.launch({ headless: true });
 const pageErrors = [];
 const failedRequests = [];
 
+const fixtures = {
+  "manifest.json": {
+    latest_feature_date: "2026-12-25",
+    universe: { etf_count: 2 },
+    datasets: { market_daily: "analysis/market/daily.json", market_leaders_index: "market/daily_leaders/index.json" },
+  },
+  "analysis/market/daily.json": {
+    fields: ["date", "return_1d_count", "return_1d_advancers", "return_1d_decliners", "return_1d_unchanged", "return_1d_advancing_ratio", "return_1d_declining_ratio", "return_1d_unchanged_ratio", "return_1d_mean", "return_1d_median", "return_1d_p90", "return_1d_p10", "return_1d_max", "return_1d_min", "market_state"],
+    data: [["2026-12-25", 2, 1, 1, 0, 0.5, 0.5, 0, 0.01, 0.005, 0.02, -0.01, 0.04, -0.02, "strong_normal_risk"]],
+  },
+  "market/daily_leaders/index.json": { schema_version: 1, years: { "2026": "market/daily_leaders/2026.json" } },
+  "market/daily_leaders/2026.json": {
+    schema_version: 1,
+    dates: [{
+      date: "2026-12-25", sample_count: 2,
+      top: [{ code: "510300.SH", name: "沪深300ETF", category_id: "broad", category_name: "沪深300", category_parent_name: "宽基指数", return_1d: 0.04, return_20d: 0.08 }],
+      bottom: [{ code: "159915.SZ", name: "创业板ETF", category_id: "broad", category_name: "创业板", category_parent_name: "宽基指数", return_1d: -0.02, return_20d: -0.05 }],
+      categories: [{ category_id: "broad", category_parent_name: "宽基指数", category_name: "沪深300", count: 2, advancers: 1, decliners: 1, mean_return_1d: 0.01, median_return_1d: 0.01 }],
+    }],
+  },
+};
+
+async function installFixtures(page) {
+  await page.route("**/quant/data/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.split("/quant/data/")[1];
+    const payload = fixtures[path];
+    if (!payload) {
+      await route.fulfill({ status: 404, body: "fixture not found" });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(payload) });
+  });
+}
+
 try {
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await installFixtures(desktop);
   desktop.on("pageerror", error => pageErrors.push(error.message));
   desktop.on("response", response => {
     if (response.status() >= 400) failedRequests.push({ status: response.status(), url: response.url() });
@@ -15,23 +50,20 @@ try {
 
   const response = await desktop.goto(base, { waitUntil: "networkidle" });
   assert.equal(response?.status(), 200, "React migration entry must return HTTP 200");
-  await desktop.getByRole("heading", { name: "前端重构工作台" }).waitFor();
-  const navigation = desktop.getByRole("navigation", { name: "主导航" });
-  for (const label of ["市场", "ETF", "研究", "回测"]) {
-    await assert.doesNotReject(() => navigation.getByText(label).waitFor());
-  }
+  await desktop.getByText("市场宽度").waitFor();
+  await desktop.getByLabel("交易日期").waitFor();
+  await desktop.getByText("沪深300ETF").waitFor();
   assert.equal(await desktop.getByRole("navigation", { name: "移动端底部导航" }).isVisible(), false,
     "mobile bottom navigation must stay hidden on desktop");
-  assert.equal(await desktop.getByRole("button", { name: "主要操作" }).count(), 1,
-    "primary shadcn-style button must render");
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await installFixtures(mobile);
   mobile.on("pageerror", error => pageErrors.push(error.message));
   mobile.on("response", response => {
     if (response.status() >= 400) failedRequests.push({ status: response.status(), url: response.url() });
   });
   await mobile.goto(base, { waitUntil: "networkidle" });
-  await mobile.getByRole("heading", { name: "前端重构工作台" }).waitFor();
+  await mobile.getByText("市场宽度").waitFor();
   assert.equal(await mobile.getByRole("navigation", { name: "移动端底部导航" }).isVisible(), true,
     "mobile bottom navigation must be visible on mobile");
   const dimensions = await mobile.evaluate(() => ({
@@ -39,16 +71,16 @@ try {
     document: document.documentElement.scrollWidth,
   }));
   assert.ok(dimensions.document <= dimensions.viewport + 1,
-    `mobile migration shell must not overflow horizontally: ${JSON.stringify(dimensions)}`);
+    `mobile market overview must not overflow horizontally: ${JSON.stringify(dimensions)}`);
 
-  assert.deepEqual(pageErrors, [], "React migration entry must not raise uncaught browser errors");
-  assert.deepEqual(failedRequests, [], "React migration entry must not load failed resources");
+  assert.deepEqual(pageErrors, [], "React market overview must not raise uncaught browser errors");
+  assert.deepEqual(failedRequests, [], "React market overview must not load failed resources");
 
   console.log(JSON.stringify({
     status: "success",
     url: base,
     viewports: ["1440x900", "390x844"],
-    checks: ["navigation", "responsive bottom navigation", "shadcn button", "horizontal overflow", "browser errors"],
+    checks: ["market data loading", "market breadth", "leaders", "responsive bottom navigation", "horizontal overflow", "browser errors"],
   }, null, 2));
 } finally {
   await browser.close();
