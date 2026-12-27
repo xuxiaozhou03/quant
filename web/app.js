@@ -240,6 +240,7 @@
   }
   async function render() {
     const parts=decodeURIComponent(location.hash||"#/").replace(/^#\/?/,"").split("/").filter(Boolean);
+    app.classList.toggle("etf-fullscreen",parts[0]==="etfs"&&!parts[1]);
     try {
       if(!manifest){
         app.innerHTML='<div class="loading-state"><div class="loader"></div><p>正在载入数据清单…</p></div>';
