@@ -1,0 +1,13 @@
+{
+  "name": "quant-etf-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:web:unit": "node --test tests/web/*.test.mjs",
+    "check:web": "node --check web/app.js && node --check web/core.js",
+    "test:web": "npm run check:web && npm run test:web:unit"
+  },
+  "devDependencies": {
+    "playwright": "1.56.1"
+  }
+}
